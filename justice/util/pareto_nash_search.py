@@ -624,6 +624,50 @@ def pareto_nash_set(
     return df[df["is_pareto_nash"]].copy()
 
 
+def undominated_equilibria(
+    pn_df: pd.DataFrame,
+    fraction_col: str = "fraction_above_threshold",
+    minimize_fraction: bool = True,
+    welfare_prefix: str = "welfare_",
+    action_prefix: str = "a",
+    n_agents: Optional[int] = None,
+) -> pd.Series:
+    """
+    Flags the Pareto-Nash profiles that no other Pareto-Nash profile Pareto-dominates.
+
+    Profile b dominates profile a if every agent's welfare is at least as high under b,
+    the temperature objective is at least as good under b, and at least one of these is
+    strictly better. The comparison uses the joint objective vector
+    [welfare_0, ..., welfare_{n-1}, temperature], the same objectives as the joint
+    optimization. It compares equilibria with each other and is separate from the
+    equilibrium test in pareto_nash_set(), which only checks unilateral deviations.
+
+    Parameters
+    ----------
+    pn_df : DataFrame of Pareto-Nash profiles, for example the output of pareto_nash_set().
+
+    Returns
+    -------
+    Boolean Series aligned with pn_df.index, named "is_undominated_equilibrium".
+    True means no other equilibrium in pn_df dominates the profile.
+    """
+    if n_agents is None:
+        n_agents = infer_agent_count(
+            pn_df, welfare_prefix=welfare_prefix, action_prefix=action_prefix
+        )
+    welfare_cols = [f"{welfare_prefix}{i}" for i in range(n_agents)]
+    missing = [c for c in welfare_cols + [fraction_col] if c not in pn_df.columns]
+    if missing:
+        raise ValueError(f"Missing required columns: {missing}")
+
+    frac = pn_df[fraction_col].to_numpy(dtype=np.float64)
+    frac_obj = -frac if minimize_fraction else frac  # nondominated_mask maximizes
+    points = np.column_stack([pn_df[welfare_cols].to_numpy(dtype=np.float64), frac_obj])
+    return pd.Series(
+        nondominated_mask(points), index=pn_df.index, name="is_undominated_equilibrium"
+    )
+
+
 def main():
     policy_csv_path = (
         "data/temporary/MOMA_DATA/200k/COMBINED_MOMA_epsilon_nondominated_set.csv"
@@ -674,7 +718,12 @@ if __name__ == "__main__":
         n_agents=None,  # infer from columns
     )
 
+    pn["is_undominated_equilibrium"] = undominated_equilibria(pn)
     print("Pareto–Nash profiles:", len(pn))
+    print(
+        "Not dominated by another equilibrium:",
+        int(pn["is_undominated_equilibrium"].sum()),
+    )
     cols_to_show = [
         c for c in pn.columns if c.startswith("a") or c.startswith("welfare_")
     ] + ["fraction_above_threshold"]
