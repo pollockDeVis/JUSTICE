@@ -5953,7 +5953,7 @@ def plot_colorbar_standalone(
 
 def plot_region_choropleth(
     *,
-    region_map: str | Path,
+    region_map: str | Path | Mapping[str, Sequence[str]],
     projection: str = "natural earth",
     colourmap: Sequence[str] | None = None,
     path_to_output: str | Path,
@@ -5967,13 +5967,21 @@ def plot_region_choropleth(
 ) -> go.Figure:
     """
     Draw a choropleth that colours every region (group of countries) with a single discrete colour.
-    """
-    path = Path(region_map)
-    if not path.is_file():
-        raise FileNotFoundError(f"region_map not found: {path}")
 
-    with path.open("r", encoding="utf-8") as fh:
-        region_definition = json.load(fh)
+    `region_map` is either a path to a JSON file or a mapping, both from region names to
+    lists of ISO3 country codes. To colour countries by the macro-region the model assigns
+    them to, pass the output of
+    `justice.util.regional_configuration.build_macro_region_country_map`.
+    """
+    if isinstance(region_map, Mapping):
+        region_definition = {name: list(codes) for name, codes in region_map.items()}
+    else:
+        path = Path(region_map)
+        if not path.is_file():
+            raise FileNotFoundError(f"region_map not found: {path}")
+
+        with path.open("r", encoding="utf-8") as fh:
+            region_definition = json.load(fh)
 
     if not isinstance(region_definition, dict):
         raise ValueError(
