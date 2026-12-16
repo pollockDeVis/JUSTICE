@@ -2,37 +2,32 @@ name: JUSTICE Unit Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, justice-v2]
   pull_request:
-    branches: [main]
+    branches: [main, justice-v2]
 
 jobs:
   test:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          lfs: true
+          lfs: true # the verification arrays of the tests are in Git LFS
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v7
         with:
-          python-version: "3.10"
+          enable-cache: true
 
-      - name: Install Poetry
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install "poetry==2.3.2"
-          poetry --version
+      # box2d-py (needed by the RL dependencies) has no wheels and builds with swig
+      - name: Install swig
+        run: sudo apt-get update && sudo apt-get install -y swig
 
-      - name: Install dependencies
-        run: |
-          poetry config virtualenvs.in-project true
-          poetry install --no-interaction --no-ansi
+      # --locked fails when uv.lock is out of date with pyproject.toml;
+      # uv installs the Python of .python-version
+      - name: Install the locked environment
+        run: uv sync --locked
 
-      - name: Run Pytest
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: |
-          poetry run pytest
+      # The full-ensemble tests need about 6 GB of memory each
+      - name: Run the tests
+        run: uv run pytest

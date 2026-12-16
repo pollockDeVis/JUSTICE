@@ -28,11 +28,35 @@ dependencies = [
     "gymnasium (==0.28.1)",
     "morl-baselines (==1.0.0)",
     "tensorboard (==2.19.0)",
-    "pytest (>=8.0)",
     "catboost (>=1.2.8)",
     "scikit-learn (>=1.6.1)",
     "kaleido (>=1.1.0)",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+docs = [
+    "mkdocs==1.6.1",
+    "mkdocs-material==9.7.7",  # 9.8 needs Python 3.11
+]
+
+[tool.uv]
+# The Python version is in .python-version (uv installs it); keep it within
+# requires-python. Numerical libraries are pinned to the environment in which the
+# NU golden outputs were recorded (tests/regression), so the regression test stays
+# bit-exact; change them only together with a new recording.
+constraint-dependencies = [
+    "numpy==1.24.3",
+    "scipy==1.15.3",
+    "pandas==2.3.3",
+    "xarray==2025.6.1",
+    "scikit-learn==1.7.2",
+    "fair==2.1.3",
+    "h5py==3.13.0",
+]
+default-groups = ["dev"]
 
 [build-system]
 requires = ["setuptools>=61"]
@@ -40,3 +64,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["justice", "rl", "solvers", "analysis"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The tests import top-level modules such as run_optimization.
+pythonpath = ["."]
