@@ -7,9 +7,14 @@ replaced it; git keeps the old text. Budget: 400 lines.
 
 ## Scope and branches
 
-- 2026-12-16: JUSTICE v2 starts from a design outline by Fable, written from
-  a prompt built with the user. Fable gets the repo, the papers and the
-  RICE50+ GAMS model (user).
+- 2026-12-16: the MOMA paper comes first: experiments, HPC runs and
+  submission (planned January 2027) before the heavy v2 restructuring (user).
+- 2026-12-16: Fable reviews JUSTICE, the MOMA paper and RICE50x, and writes
+  every task in detail with recommendations, MOMA first, then v2. It reads
+  the local clone and writes only to the git-ignored `dev-notes/fable/`
+  (user). The prompt is in `dev-notes/fable/PROMPT.md`.
+- 2026-12-16: v2 is built for efficiency, modularity and ease of use (user);
+  scope in [product.md](product.md).
 - 2026-12-16: in v2, restructure and redesign the modules MOMA needs first;
   the rest of the legacy code later (user).
 - 2026-12-16: the MOMARL code (`rl/`, torch) is not needed for MOMA; its
@@ -36,6 +41,18 @@ replaced it; git keeps the old text. Budget: 400 lines.
 
 Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
 
+- 2026-12-16: experiments are chosen by the argument, not by the outcome:
+  the expected results are written down before the runs, and every variant
+  run is reported, for example in the SI (user agreed).
+- 2026-12-16: candidate experiments: different discounting for developed and
+  for developing or vulnerable regions, and inequality within regions over
+  consumption deciles as in RICE50x; Fable assesses both (user).
+- 2026-12-16: the main argument stays: the case for sanctions in climate
+  clubs is an artefact of the modelling assumptions (user).
+- 2026-12-16: re-evaluation and post-processing run on the HPC, chained
+  after the optimizations, so only the analysis runs locally; several
+  experiments are launched before the Christmas break (user).
+
 - 2026-12-16: the MOMA convergence plots use the corrected hypervolume, fix 8
   (user).
 - 2026-12-16: training on 50 climate members and re-evaluating the chosen
@@ -57,6 +74,17 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   Not opt-in: Borg minimized the MOMA welfare by mistake.
 
 ## Stack
+
+- 2026-12-16: v2 drops the EMA workbench and Platypus as core dependencies;
+  the EMA workbench stays usable through a connector (user).
+- 2026-12-16: v2 has its own optimization suite: MOEAs on CPU and GPU,
+  MM-Borg as an optional backend for licence holders, later an own
+  island-model MOEA, and a single-objective optimizer for comparison with
+  traditional IAMs (user). The GPU framework is decided later, with a
+  benchmark (user).
+- 2026-12-16: v2 has its own FaIR, checked against the `fair` library; only
+  CO2 is endogenous now, land use and methane later; the latest FaIR and its
+  calibration come later (user).
 
 - 2026-12-16: a justfile for the common commands comes later (user).
 - 2026-12-16: GitHub Actions runs every pre-commit hook and the tests on

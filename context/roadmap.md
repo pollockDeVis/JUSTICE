@@ -19,8 +19,19 @@ it is not proposed again without its cost. Budget: 150 lines.
 
 ## JUSTICE v2
 
-- [ ] Fable's design outline: the high-level architecture and the MOMA
-  direction ([active.md](active.md)); fill [product.md](product.md).
+After the MOMA paper (user). Scope in [product.md](product.md); Fable's plan
+in `dev-notes/fable/` will refine these items.
+
+- [ ] Choose the array framework for CPU and GPU (for example JAX or
+  PyTorch) with a benchmark on a reduced JUSTICE (user: decide later).
+- [ ] JUSTICE's own FaIR, checked against the `fair` library; later the
+  latest FaIR (2.2.4) and its calibration.
+- [ ] The optimization suite: MOEAs on CPU and GPU, MM-Borg as an optional
+  backend, a single-objective optimizer; later an own island-model MOEA.
+- [ ] Remove the EMA workbench and Platypus from the core; an EMA connector.
+- [ ] A module structure for modules from RICE50x and other work; the region
+  set not hard-coded (RICE50x now has 58 regions).
+- [ ] A GUI for simple simulation and optimization runs.
 - [ ] Restructure the modules MOMA needs first, then the rest (user). Bring
   each module under ruff, basedpyright and the whitespace hooks when it is
   restructured.

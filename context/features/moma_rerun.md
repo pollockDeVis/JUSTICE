@@ -37,13 +37,24 @@ done. Budget: 100 lines.
    set `epsilons` in `analysis/momadps_config.json` and the coarse filter in
    notebook section 1b. If no filter leaves five candidates per region, stop
    and discuss.
-5. **Joint run**, then the pipeline: archives, reference set, five
+5. **Experiments** (user, 2026-12-16; Fable assesses them): different
+   discounting for developed and for developing or vulnerable regions;
+   inequality within regions over consumption deciles, as in RICE50x
+   (`mod_inequality.gms`, data in `RICE50v2/data_ed57.zip`). Expected results
+   written down before the runs; every variant reported. Chosen before the
+   joint run; short pilots first.
+6. **Joint run**, then the pipeline: archives, reference set, five
    candidates, payoff table of 3,125 profiles, Pareto-Nash set and the
    non-dominance filter, focal profiles and simulations, 15 single-agent
-   runs, hypervolume curves, `MOMA_reproduction.ipynb` end to end.
+   runs, hypervolume curves, `MOMA_reproduction.ipynb` end to end. The
+   re-evaluation (1001 members) and the post-processing run on the HPC,
+   chained after each optimization; only the analysis runs locally.
+7. **Timeline**: several experiments launched before the Christmas break,
+   analysed after it; submission in January 2027.
 
 ## Open questions
 
+- The last day to launch before the break, and the submission date.
 - Which branch the rerun runs from: `fixes-v1.2` as it is, or `justice-v2`
   after the MOMA modules are restructured.
 - The pilot's welfare epsilon (random policies differ by 0.02 to 0.05 per

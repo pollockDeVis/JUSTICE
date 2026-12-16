@@ -395,3 +395,7 @@ cython_debug/
 #  and can be added to the global gitignore or merged into this file.  For a more nuclear
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
+
+# Private notes and agent output (Fable writes to dev-notes/fable/); never the
+# only place for a decision or an open issue: those go in context/.
+dev-notes/
