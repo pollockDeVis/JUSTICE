@@ -337,7 +337,7 @@ def _simulate_profile(
             timestep=t,
             endogenous_savings_rate=True,
         )
-        ds_t = model.stepwise_evaluate(timestep=t)
+        ds_t = model.data  # this year's outputs; no welfare needed (fix 7)
 
         temp = ds_t["global_temperature"][t, :]
         cons = ds_t["consumption"][:, t, :]
@@ -376,7 +376,7 @@ def _simulate_profile(
                 macro_ecr[i, t + 1, :] = rbf.apply_rbfs(rbf_in)
             regional_ecr[:, t + 1, :] = macro_ecr[region_to_macro, t + 1, :]
 
-    ds = model.evaluate()
+    ds = model.data  # no global welfare needed (fix 7)
 
     welfare_vec = _G["moma_options"].regional_welfare(
         model.welfare_function, macro_cpc_hist

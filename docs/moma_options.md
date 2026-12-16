@@ -154,3 +154,27 @@ used the clock.
 Open: check in the Borg C source on the cluster how `borgms` and `borgmm` seed
 themselves, in particular whether `BORG_Algorithm_ms_run` reseeds after the
 Python call. If it does, the seed has to be set another way.
+
+## Fix 7: no unused welfare computation
+
+Not an option: the results do not change. The MOMA sites called
+`model.stepwise_evaluate` every year and `model.evaluate()` at the end. Both only
+compute welfare (`welfare`, `spatially_aggregated_welfare`,
+`temporally_disaggregated_welfare`, `states_aggregated_consumption_per_capita`,
+`stepwise_marl_reward`), which the MOMA objectives do not use: those come from
+the regional welfare and the temperature. The sites now read `model.data` after
+`model.stepwise_run`. `NashProfileSimulator.simulate` and `run_momadps_policy`
+return the physical outputs without the welfare entries
+(`moma_options.model_outputs`), so stale values cannot be read by mistake; the
+saved datasets (`DEFAULT_DATASETS_TO_SAVE`) and the notebook's `DATASET_KEYS`
+hold no welfare entries.
+
+Measured on Dec 16, 2026: the objectives of all five sites for three random
+policies, with the v1.1.0 and the rerun options, and the simulator's physical
+outputs were bit-identical before and after. One evaluation of
+`model_wrapper_momadps` with the 50 climate members took 0.645 s before and
+about 0.57 s after (median of 7, about 11% less); `run_momadps_policy` with all
+1001 members 17.8 s and 15.6 s. The welfare was a small part of the cost.
+
+`run_momadps_policy` builds the model without the config's climate members, so
+it re-simulates with all 1001 members, unlike the other MOMA sites.

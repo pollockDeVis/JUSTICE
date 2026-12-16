@@ -39,6 +39,23 @@ MAX_ANNUAL_GROWTH_RATE = 0.04
 MIN_EMISSION_CONTROL_RATE = 0.01
 
 
+# The model outputs that only stepwise_evaluate and evaluate compute. The MOMA sites
+# skip those calls (fix 7), so these entries of model.data are not up to date there.
+WELFARE_KEYS = (
+    "spatially_aggregated_welfare",
+    "stepwise_marl_reward",
+    "states_aggregated_consumption_per_capita",
+    "temporally_disaggregated_welfare",
+    "welfare",
+)
+
+
+def model_outputs(model) -> dict:
+    """The outputs a MOMA site returns: model.data without the welfare entries,
+    which it does not compute (fix 7)."""
+    return {key: value for key, value in model.data.items() if key not in WELFARE_KEYS}
+
+
 class BorgSeedMode(str, Enum):
     """How the MOMA Borg runs (MSBorgMOEA, MMBorgMOEA) are seeded."""
 

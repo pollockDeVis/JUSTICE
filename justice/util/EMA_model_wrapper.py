@@ -322,7 +322,9 @@ def model_wrapper_momadps(**kwargs):
             timestep=timestep,
             endogenous_savings_rate=True,
         )
-        datasets = model.stepwise_evaluate(timestep=timestep)
+        # stepwise_run has written this year's outputs; stepwise_evaluate would
+        # only add welfare, which the MOMA objectives do not use (fix 7)
+        datasets = model.data
 
         global_temperature = datasets["global_temperature"][timestep, :]
 
@@ -386,7 +388,7 @@ def model_wrapper_momadps(**kwargs):
                 macro_emission_control_rate[region_to_macro, timestep + 1, :]
             )
 
-    datasets = model.evaluate()
+    datasets = model.data  # no global welfare needed (fix 7)
 
     spatially_disaggregated_welfare = moma_options.regional_welfare(
         model.welfare_function, macro_consumption_per_capita_history
@@ -555,7 +557,9 @@ def model_wrapper_momadps_single_agent(**kwargs):
             timestep=timestep,
             endogenous_savings_rate=True,
         )
-        datasets = model.stepwise_evaluate(timestep=timestep)
+        # stepwise_run has written this year's outputs; stepwise_evaluate would
+        # only add welfare, which the MOMA objectives do not use (fix 7)
+        datasets = model.data
 
         global_temperature = datasets["global_temperature"][timestep, :]
         consumption = datasets["consumption"][:, timestep, :] * 1e3
@@ -605,7 +609,7 @@ def model_wrapper_momadps_single_agent(**kwargs):
                 macro_emission_control_rate[region_to_macro, timestep + 1, :]
             )
 
-    datasets = model.evaluate()
+    datasets = model.data  # no global welfare needed (fix 7)
 
     spatial_welfare = moma_options.regional_welfare(
         model.welfare_function, macro_consumption_per_capita_history

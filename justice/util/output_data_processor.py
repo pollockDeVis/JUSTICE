@@ -27,7 +27,7 @@ from justice.util.enumerations import (
 )
 from justice.model import JUSTICE
 from justice.util.emission_control_constraint import EmissionControlConstraint
-from justice.util.moma_options import MomaOptions
+from justice.util.moma_options import MomaOptions, model_outputs
 from solvers.emodps.rbf import RBF
 from justice.util.regional_configuration import aggregate_by_macro_region
 from justice.util.regional_configuration import build_macro_region_mapping
@@ -1862,7 +1862,9 @@ def run_momadps_policy(
             timestep=timestep,
             endogenous_savings_rate=True,
         )
-        datasets = model.stepwise_evaluate(timestep=timestep)
+        # stepwise_run has written this year's outputs; stepwise_evaluate would
+        # only add welfare, which the MOMA objectives do not use (fix 7)
+        datasets = model.data
 
         global_temperature = datasets["global_temperature"][timestep, :]
         consumption = datasets["consumption"][
@@ -1922,7 +1924,7 @@ def run_momadps_policy(
                 macro_emission_control_rate[region_to_macro, timestep + 1, :]
             )
 
-    datasets = model.evaluate()
+    datasets = model_outputs(model)  # physical outputs, no welfare (fix 7)
     datasets["constrained_emission_control_rate"] = constrained_emission_control_rate
     datasets["macro_consumption_history"] = macro_consumption_history
     datasets["regional_emission_control_rate"] = regional_emission_control_rate

@@ -24,7 +24,7 @@ from justice.util.enumerations import (
     WelfareFunction,
 )
 from justice.model import JUSTICE
-from justice.util.moma_options import MomaOptions
+from justice.util.moma_options import MomaOptions, model_outputs
 from justice.util.regional_configuration import (
     aggregate_by_macro_region,
     build_macro_region_mapping,
@@ -262,7 +262,7 @@ class NashProfileSimulator:
                 timestep=t,
                 endogenous_savings_rate=True,
             )
-            ds_t = self.model.stepwise_evaluate(timestep=t)
+            ds_t = self.model.data  # this year's outputs; no welfare needed (fix 7)
             global_temp = ds_t["global_temperature"][t, :]
             consumption = ds_t["consumption"][:, t, :]
 
@@ -311,7 +311,7 @@ class NashProfileSimulator:
                     self.region_to_macro, t + 1, :
                 ]
 
-        datasets = self.model.evaluate()
+        datasets = model_outputs(self.model)  # physical outputs, no welfare (fix 7)
         datasets["constrained_emission_control_rate"] = self.constrained_ecr.copy()
 
         spatial_welfare = self.moma_options.regional_welfare(
