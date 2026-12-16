@@ -8,9 +8,15 @@ test, shorten the entry to one line. Budget: 150 lines.
 Each entry: **date: what happened.** *Rule:* the rule that was broken.
 *Fix:* what was done (with the commit). *Now:* what prevents a repeat.
 
-- **2026-12-16: AI attribution lines in commit messages**; fixed by rewriting
-  the unpushed commits; now blocked by the `no-ai-attribution` commit-message
-  hook (`5fdbe58`).
+- **2026-12-16: commits authored as Claude, and commit messages that
+  mentioned AI.** Three commits had Claude as author and committer (the
+  cloud workspace's git identity); `269a9cf` (pushed to `justice-v2` on
+  2026-11-04) carried co-author and session lines; four messages named the
+  attribution rule, an AI reviewer or the user. *Rule:* the golden rule in
+  `AGENTS.md`. *Fix:* the history of `justice-v2` and `fixes-v1.2` rewritten
+  on 2026-12-16 (authors and messages only; trees unchanged). *Now:* the
+  workspace identity is set to PBiswas, and the `commit-author` and
+  `no-ai-attribution` hooks reject an AI author, committer or message.
 - **2026-12-16: a time estimate not based on a measurement.** The agent
   estimated far too long for making RL optional and tied it to the NU
   bit-exact check, which it does not touch. *Rule:* give a time or memory

@@ -14,7 +14,7 @@ is dated and links to its docs page.
   (`MOMADPS_200000_66.tar.gz`, `MOMADPS_200000_555.tar.gz`) are not in this
   repository.
 - **`fixes-v1.2`**: `v1.1.0` plus `nu-region-mapping-fix` plus the MOMA fixes,
-  all opt-in; merged into `justice-v2` on 2026-12-16 (`72c3b43`).
+  all opt-in; merged into `justice-v2` on 2026-12-16 (`669cbab`).
 
 ## How a stage is compared
 

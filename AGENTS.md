@@ -10,6 +10,19 @@ work is in `context/`.
 assessment modelling framework for exploring how modelling assumptions shape
 climate policies and their distributive justice outcomes.
 
+## Golden rules
+
+- **Every commit is Palok's.** Author and committer are always
+  `PBiswas <p.biswas@tudelft.nl>`. In a new clone or workspace, set
+  `git config user.name` and `git config user.email` before the first
+  commit, and check them with `git var GIT_AUTHOR_IDENT`. Never commit as
+  Claude or any other AI.
+- **Commit messages describe the change only.** No `Co-Authored-By:` or
+  session lines, and no mention of AI tools, agents or assistants, or of who
+  asked for the change.
+- Commit-message hooks check both. Ask before pushing; never commit to
+  `main`.
+
 ## Start and finish every task
 
 - **Start:** read [context/active.md](context/active.md). For a component,
@@ -55,10 +68,3 @@ climate policies and their distributive justice outcomes.
   commit and commit message.
 - `uv run pre-commit run --all-files`: every hook, as CI runs them.
 - `uv run --only-group docs mkdocs serve`: preview the docs.
-
-## Commits
-
-- No AI attribution in commit messages: no `Co-Authored-By:` line for Claude
-  or any other agent, and no `Claude-Session:` link. A commit-message hook
-  enforces this.
-- Ask the user before pushing.

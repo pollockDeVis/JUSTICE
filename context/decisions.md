@@ -18,7 +18,7 @@ replaced it; git keeps the old text. Budget: 400 lines.
 - 2026-12-16: in v2, restructure and redesign the modules MOMA needs first;
   the rest of the legacy code later (user).
 - 2026-12-16: the MOMARL code (`rl/`, torch) is not needed for MOMA; its
-  dependencies are the optional extra `rl` (user, `9bcb036`).
+  dependencies are the optional extra `rl` (user, `37dee30`).
 - 2026-12-16: the docs stay a scaffold until the restructuring and the fixes
   are done; `docs/moma_options.md` is the exception (user).
 - 2026-12-16: no golden outputs for MOMA: the rerun changes the MOMA results
@@ -89,26 +89,30 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
 
 - 2026-12-16: a justfile for the common commands comes later (user).
 - 2026-12-16: GitHub Actions runs every pre-commit hook and the tests on
-  `main` and `justice-v2` (`5fdbe58`).
+  `main` and `justice-v2` (`8222edb`).
 - 2026-12-16: pre-commit for the hooks: ruff, basedpyright, whitespace and
-  file checks, gitleaks, and a commit-message check (`5fdbe58`).
+  file checks, gitleaks, and a commit-message check (`8222edb`).
 - 2026-12-16: basedpyright in standard mode on the core model, with a
-  baseline of the 33 existing errors (`cab6d0e`).
+  baseline of the 33 existing errors (`62902d3`).
 - 2026-12-16: ruff on the core model only, line length 88; format and safe
   fixes applied, the other 196 findings stay listed per file in
   `pyproject.toml` until they are fixed (user: fix them in v2, not skip them)
-  (`38194a5`).
-- 2026-12-16: uv with a lockfile instead of Poetry (`ab2f664`). Python 3.10
+  (`81a34a6`).
+- 2026-12-16: uv with a lockfile instead of Poetry (`032c82c`). Python 3.10
   (`.python-version`), `requires-python >=3.10,<3.12`; the numerical
   libraries are pinned in `[tool.uv] constraint-dependencies` (numpy 1.24.3,
   as NU). mkdocs-material 9.7.7, because 9.8 needs Python 3.11.
 
 ## Agents
 
+- 2026-12-16: **golden rule**: every commit is authored and committed by
+  Palok (`PBiswas <p.biswas@tudelft.nl>`), never by Claude or any other AI,
+  and commit messages describe the change only: no co-author or session
+  lines, no mention of AI or of who asked. The public repository must not
+  read as AI-written (user). Checked by the commit-message hooks
+  (`no-ai-attribution`, `commit-author`); see `AGENTS.md`, *Golden rules*.
 - 2026-12-16: the shared state of the work lives in `context/`, as in
   antislop-scaffolding; the `update-context` skill keeps it short (user).
-- 2026-12-16: no AI attribution in commit messages, enforced by a
-  commit-message hook (user).
 - 2026-12-16: the agent asks the user before pushing, deleting branches, or
   deciding anything the notes leave open, and never commits to `main` (user).
 

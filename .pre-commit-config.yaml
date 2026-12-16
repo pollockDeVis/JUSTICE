@@ -32,12 +32,20 @@ repos:
         pass_filenames: false
         require_serial: true
 
-      # AGENTS.md: no AI attribution in commit messages.
+      # AGENTS.md, golden rules: every commit is the owner's, and the message
+      # describes the change only.
       - id: no-ai-attribution
-        name: No AI attribution lines in the commit message
-        entry: '^(co-authored-by|claude-session):'
+        name: No AI attribution in the commit message
+        entry: '^(co-authored-by|claude-session):|claude|anthropic'
         language: pygrep
         args: [--ignore-case]
+        stages: [commit-msg]
+      - id: commit-author
+        name: Commit author and committer are a person
+        entry: bash -c 'for v in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do id="$(git var "$v")"; case "$id" in *[Cc]laude*|*[Aa]nthropic*) echo "$v is $id; commit as PBiswas <p.biswas@tudelft.nl> (AGENTS.md)"; exit 1;; esac; done'
+        language: system
+        pass_filenames: false
+        always_run: true
         stages: [commit-msg]
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
