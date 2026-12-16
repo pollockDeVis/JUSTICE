@@ -219,6 +219,7 @@ def _init_worker(
         raise RuntimeError(f"Expected 5 macro regions, got {n_macro}")
 
     _G["region_to_macro"] = region_to_macro
+    _G["macro_region_names"] = macro_region_names
     _G["n_regions"] = n_regions
     _G["n_macro"] = n_macro
     _G["n_timesteps"] = n_timesteps
@@ -240,6 +241,7 @@ def _init_worker(
 
     # --- constraint (once) ---
     _G["moma_options"] = MomaOptions.from_config(config)
+    _G["moma_options"].check_region_names(macro_region_names)
     _G["emission_constraint"] = _G["moma_options"].emission_control_constraint(
         emission_start_ts
     )
@@ -379,7 +381,9 @@ def _simulate_profile(
     ds = model.data  # no global welfare needed (fix 7)
 
     welfare_vec = _G["moma_options"].regional_welfare(
-        model.welfare_function, macro_cpc_hist
+        model.welfare_function,
+        macro_cpc_hist,
+        macro_region_names=_G["macro_region_names"],
     )
     welfare_vec = np.asarray(welfare_vec, dtype=np.float64)
 

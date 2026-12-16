@@ -1768,6 +1768,7 @@ def run_momadps_policy(
         rice50_json_path=rice50_json,
     )
     n_macro_regions = len(macro_region_names)
+    moma_options.check_region_names(macro_region_names)
 
     macro_region_counts = np.bincount(
         region_to_macro, minlength=n_macro_regions
@@ -1930,7 +1931,9 @@ def run_momadps_policy(
     datasets["regional_emission_control_rate"] = regional_emission_control_rate
 
     spatially_disaggregated_welfare = moma_options.regional_welfare(
-        model.welfare_function, macro_consumption_history
+        model.welfare_function,
+        macro_consumption_history,
+        macro_region_names=macro_region_names,
     )
 
     fraction_above_threshold = fraction_of_ensemble_above_threshold(

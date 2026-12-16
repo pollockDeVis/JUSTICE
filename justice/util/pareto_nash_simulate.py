@@ -201,6 +201,7 @@ class NashProfileSimulator:
         self.no_of_ensembles = int(self.model.__getattribute__("no_of_ensembles"))
 
         self.moma_options = MomaOptions.from_config(cfg)
+        self.moma_options.check_region_names(self.macro_region_names)
         self.emission_constraint = self.moma_options.emission_control_constraint(
             self.emission_start_ts
         )
@@ -315,7 +316,9 @@ class NashProfileSimulator:
         datasets["constrained_emission_control_rate"] = self.constrained_ecr.copy()
 
         spatial_welfare = self.moma_options.regional_welfare(
-            self.model.welfare_function, self.macro_cpc_hist
+            self.model.welfare_function,
+            self.macro_cpc_hist,
+            macro_region_names=self.macro_region_names,
         )
         frac = fraction_of_ensemble_above_threshold(
             temperature=datasets["global_temperature"],

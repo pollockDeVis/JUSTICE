@@ -42,7 +42,8 @@ done. Budget: 100 lines.
    inequality within regions over consumption deciles, as in RICE50x
    (`mod_inequality.gms`, data in `RICE50v2/data_ed57.zip`). Expected results
    written down before the runs; every variant reported. Chosen before the
-   joint run; short pilots first.
+   joint run; short pilots first. The discounting is the option
+   `regional_time_preference` (B1, done); the deciles are B5.
 6. **Joint run**, then the pipeline: archives, reference set, five
    candidates, payoff table of 3,125 profiles, Pareto-Nash set and the
    non-dominance filter, focal profiles and simulations, 15 single-agent

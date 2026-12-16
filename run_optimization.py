@@ -545,6 +545,7 @@ def run_optimization_momadps(
         rice50_json_path=rice50_json,
     )
     n_macro_regions = len(macro_region_names)
+    moma_options.check_region_names(macro_region_names)
 
     # Constants fed into the wrapper
     model.constants = [
@@ -815,6 +816,7 @@ def run_single_agent_momadps(
         rice50_json_path=rice50_json,
     )
     n_macro_regions = len(macro_region_names)
+    moma_options.check_region_names(macro_region_names)
 
     if not (0 <= variable_macro_index < n_macro_regions):
         raise ValueError(
@@ -1058,6 +1060,7 @@ def setup_model_from_config(config_path, mapping_base_path="data/input"):
         rice50_json_path=rice50_json,
     )
     n_macro_regions = len(macro_region_names)
+    moma_options.check_region_names(macro_region_names)
 
     model.constants = [
         Constant("n_regions", n_regions),

@@ -238,7 +238,7 @@ def test_site_computes_regional_welfare_through_the_options(
 
     seen = []
 
-    def spy(self, welfare_function, macro_consumption_per_capita):
+    def spy(self, welfare_function, macro_consumption_per_capita, **kwargs):
         seen.append((self, np.array(macro_consumption_per_capita, copy=True)))
         raise _Stop
 

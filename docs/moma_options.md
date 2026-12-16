@@ -25,6 +25,14 @@ The background of each fix is in the MOMA paper notes
 | `regional_utility` | `"linear"` | `"isoelastic"` | 4 |
 | `borg_seed_mode` | `"none"` | `"seed_plus_rank"` | 5 |
 
+The experiments of the rerun (the games G1 to G3) add options that vary
+between the game files (`analysis/games/`), described under
+[Experiment options](#experiment-options). Their defaults are also v1.1.0.
+
+| Option | v1.1.0 default | Games |
+|---|---|---|
+| `regional_time_preference` | `null` (0.015 for every region) | g1, g1m, g3 |
+
 ## Fix 1: emission control rate in the start year and after
 
 `EmissionControlConstraint` turns the policy outputs into emission control rates.
@@ -231,3 +239,39 @@ the curves are comparable.
 Tests: improving a solution never lowers the hypervolume, with either
 normalization; raising every welfare by 0.5 raises it (and lowered it without
 the flip); all-minimized problems reproduce the v1.1.0 computation exactly.
+
+## Experiment options
+
+### Pure rate of time preference per region (`regional_time_preference`)
+
+The regional welfare discounts year index i by 1 / (1 + rho) ** (timestep * i),
+with the pure rate of time preference rho = 0.015 of the UTILITARIAN welfare
+function for every region. `regional_time_preference` gives each macro region
+its own rho, written by macro-region name:
+
+```json
+"regional_time_preference": {"R5ASIA": 0.0, "R5LAM": 0.0, "R5MAF": 0.0,
+                             "R5OECD": 0.015, "R5REF": 0.015}
+```
+
+Every macro region must be named and no other name may appear; the error
+lists both. The position in the JSON does not matter: the rates are put in
+the model's macro-region order, the key order of `data/input/R5_regions.json`
+(R5ASIA, R5LAM, R5MAF, R5OECD, R5REF). The MOMA runners and the Nash
+analysis check the names before the first evaluation.
+
+`MomaOptions.regional_welfare` passes the rates to
+`calculate_spatially_disaggregated_welfare(regional_time_preference=...)`,
+which discounts region r by 1 / (1 + rho_r) ** (timestep * i), the same
+formula as `calculate_discount_rate`. With `null` (the default) the function
+runs the v1.1.0 code unchanged. Only the objectives change: the policies
+observe the temperature and consumption, not the discount rate.
+
+Tests (`tests/test_regional_time_preference.py`): without the option the
+values are bit-identical to the v1.1.0 computation; 0.015 for all five
+regions gives the same values to 1e-12; a region with rate 0 gets the plain
+sum of (utility - 1); changing one region's rate leaves the other four
+bit-identical; every MOMA site passes the rates in the region order.
+Checked on Dec 16, 2026: the objectives of the five sites for random
+policies, with no options block and with the rerun options, are
+bit-identical to `justice-v2` (`06d5670`).

@@ -200,7 +200,11 @@ class SocialWelfareFunction:
         )
 
     def calculate_spatially_disaggregated_welfare(
-        self, consumption_per_capita, utility=RegionalUtility.LINEAR, **kwargs
+        self,
+        consumption_per_capita,
+        utility=RegionalUtility.LINEAR,
+        regional_time_preference=None,
+        **kwargs,
     ):
         """
         This method calculates the welfare of each region: the discounted sum over
@@ -211,7 +215,18 @@ class SocialWelfareFunction:
         "isoelastic" applies utility_function with this welfare function's
         elasticity of marginal utility of consumption, as calculate_welfare does
         for the global welfare; the result is then negative for elasticities above 1.
+
+        regional_time_preference: None (default, v1.1.0) discounts every region with
+        this welfare function's pure rate of time preference. Otherwise one rate per
+        region, in the order of the first axis of consumption_per_capita; region r is
+        discounted by 1 / (1 + rate_r) ** (timestep * i) in year index i.
         """
+        if regional_time_preference is not None:
+            return self._regionally_discounted_welfare(
+                consumption_per_capita,
+                RegionalUtility(utility),
+                regional_time_preference,
+            )
         utility = RegionalUtility(utility)
         # Use np.maximum instead of np.where to be more efficient
         consumption_per_capita = np.maximum(consumption_per_capita, SMALL_NUMBER)
@@ -256,6 +271,48 @@ class SocialWelfareFunction:
         )
 
         return spatially_disaggregated_welfare
+
+    def _regionally_discounted_welfare(
+        self, consumption_per_capita, utility, regional_time_preference
+    ):
+        """calculate_spatially_disaggregated_welfare with one pure rate of time
+        preference per region (MOMA option regional_time_preference)."""
+        rates = np.asarray(regional_time_preference, dtype=float)
+        n_regions = np.shape(consumption_per_capita)[0]
+        if rates.shape != (n_regions,):
+            raise ValueError(
+                f"expected one time preference rate per region ({n_regions}), "
+                f"got shape {rates.shape}"
+            )
+        consumption_per_capita = np.maximum(consumption_per_capita, SMALL_NUMBER)
+        states_aggregated_consumption_per_capita = self.states_aggregator(
+            consumption_per_capita,
+            self.climate_ensembles,
+            self.risk_aversion,
+        )
+        discount_rate = self.calculate_regional_discount_rate(
+            rates, self.model_time_horizon, self.timestep
+        )
+        if utility is RegionalUtility.ISOELASTIC:
+            per_period_utility = self.utility_function(
+                states_aggregated_consumption_per_capita,
+                self.elasticity_of_marginal_utility_of_consumption,
+            )
+        else:
+            per_period_utility = states_aggregated_consumption_per_capita
+        return np.sum((per_period_utility - 1) * discount_rate, axis=1)
+
+    @staticmethod
+    def calculate_regional_discount_rate(rates, model_time_horizon, timestep):
+        """Discount factors (regions x years): 1 / (1 + rate_r) ** (timestep * i), as
+        calculate_discount_rate computes them for one rate."""
+        timestep_list = np.arange(len(np.array(model_time_horizon)))
+        return 1 / (
+            np.power(
+                (1 + np.asarray(rates, dtype=float))[:, None],
+                (timestep * timestep_list)[None, :],
+            )
+        )
 
     def calculate_stepwise_welfare(self, consumption_per_capita, timestep):
         """

@@ -41,6 +41,11 @@ replaced it; git keeps the old text. Budget: 400 lines.
 
 Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
 
+- 2026-12-16: region-specific MOMA options are written by macro-region name;
+  a missing or unknown name is an error, and the model's order is the key
+  order of `R5_regions.json`. The first is `regional_time_preference` (B1 of
+  the build brief); `null` keeps the v1.1.0 computation
+  ([docs](../docs/moma_options.md#experiment-options)).
 - 2026-12-16: experiments are chosen by the argument, not by the outcome:
   the expected results are written down before the runs, and every variant
   run is reported, for example in the SI (user agreed).

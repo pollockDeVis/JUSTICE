@@ -231,6 +231,7 @@ def model_wrapper_momadps(**kwargs):
     # Macro-region setup
     region_to_macro = np.asarray(kwargs.pop("region_to_macro"), dtype=np.intp)
     n_macro_regions = kwargs.pop("n_macro_regions")
+    macro_region_names = kwargs.pop("macro_region_names", None)
 
     macro_region_counts = np.bincount(
         region_to_macro, minlength=n_macro_regions
@@ -391,7 +392,9 @@ def model_wrapper_momadps(**kwargs):
     datasets = model.data  # no global welfare needed (fix 7)
 
     spatially_disaggregated_welfare = moma_options.regional_welfare(
-        model.welfare_function, macro_consumption_per_capita_history
+        model.welfare_function,
+        macro_consumption_per_capita_history,
+        macro_region_names=macro_region_names,
     )
 
     fraction_above_threshold = fraction_of_ensemble_above_threshold(
@@ -457,6 +460,7 @@ def model_wrapper_momadps_single_agent(**kwargs):
     # Macro-region setup
     region_to_macro = np.asarray(kwargs.pop("region_to_macro"), dtype=np.intp)
     n_macro_regions = kwargs.pop("n_macro_regions")
+    macro_region_names = kwargs.pop("macro_region_names", None)
 
     # Which macro region is being (re)optimized
     variable_macro_index = kwargs.pop("variable_macro_index")
@@ -612,7 +616,9 @@ def model_wrapper_momadps_single_agent(**kwargs):
     datasets = model.data  # no global welfare needed (fix 7)
 
     spatial_welfare = moma_options.regional_welfare(
-        model.welfare_function, macro_consumption_per_capita_history
+        model.welfare_function,
+        macro_consumption_per_capita_history,
+        macro_region_names=macro_region_names,
     )
     agent_welfare = float(spatial_welfare[variable_macro_index])
 

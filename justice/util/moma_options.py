@@ -56,6 +56,43 @@ def model_outputs(model) -> dict:
     return {key: value for key, value in model.data.items() if key not in WELFARE_KEYS}
 
 
+def _name_keyed_rates(option, values) -> Optional[dict]:
+    """A per-region option as a plain {macro region name: float}, or None."""
+    if values is None:
+        return None
+    if not isinstance(values, Mapping):
+        raise ValueError(
+            f"{option} must map macro-region names to values, got {type(values).__name__}"
+        )
+    rates = {}
+    for name, value in values.items():
+        if not isinstance(name, str):
+            raise ValueError(f"{option}: region names must be strings, got {name!r}")
+        rate = float(value)
+        if not np.isfinite(rate) or rate <= -1.0:
+            raise ValueError(f"{option}[{name!r}] = {value!r} is not a valid rate")
+        rates[name] = rate
+    return rates
+
+
+def _by_region(option, values, macro_region_names) -> Optional[np.ndarray]:
+    """The values of a name-keyed option in the order of macro_region_names. Every
+    macro region must be named, and no other name may appear."""
+    if values is None:
+        return None
+    if macro_region_names is None:
+        raise ValueError(f"{option} is set per macro region: the region names are needed")
+    names = [str(name) for name in macro_region_names]
+    missing = [name for name in names if name not in values]
+    unknown = sorted(set(values) - set(names))
+    if missing or unknown:
+        raise ValueError(
+            f"{option}: missing macro regions {missing}, unknown names {unknown} "
+            f"(the macro regions are {names})"
+        )
+    return np.array([values[name] for name in names], dtype=float)
+
+
 class BorgSeedMode(str, Enum):
     """How the MOMA Borg runs (MSBorgMOEA, MMBorgMOEA) are seeded."""
 
@@ -91,6 +128,9 @@ class MomaOptions:
     regional_utility: str = RegionalUtility.LINEAR.value
     # Fix 5: Borg seeding ("none": v1.1.0, "seed_plus_rank": run seed + MPI rank)
     borg_seed_mode: str = BorgSeedMode.NONE.value
+    # B1: pure rate of time preference per macro region, keyed by name (None: v1.1.0,
+    # every region discounted with the welfare function's rate, 0.015)
+    regional_time_preference: Optional[Mapping[str, float]] = None
 
     def __post_init__(self):
         StartMode(self.emission_control_start_mode)
@@ -98,6 +138,11 @@ class MomaOptions:
         RbfParameterLayout(self.rbf_parameter_layout)
         RegionalUtility(self.regional_utility)
         BorgSeedMode(self.borg_seed_mode)
+        object.__setattr__(
+            self,
+            "regional_time_preference",
+            _name_keyed_rates("regional_time_preference", self.regional_time_preference),
+        )
 
     @classmethod
     def from_dict(cls, values: Optional[Mapping[str, Any]]) -> "MomaOptions":
@@ -150,11 +195,36 @@ class MomaOptions:
         )
 
 
-    def regional_welfare(self, welfare_function, macro_consumption_per_capita):
-        """The welfare of each macro region (the MOMA objectives)."""
+    def regional_welfare(
+        self, welfare_function, macro_consumption_per_capita, macro_region_names=None
+    ):
+        """The welfare of each macro region (the MOMA objectives).
+
+        macro_region_names: the names of the macro regions in the order of the first
+        axis of macro_consumption_per_capita; needed when an option is set per region.
+        """
+        if self.regional_time_preference is None:
+            return welfare_function.calculate_spatially_disaggregated_welfare(
+                macro_consumption_per_capita, utility=self.regional_utility
+            )
         return welfare_function.calculate_spatially_disaggregated_welfare(
-            macro_consumption_per_capita, utility=self.regional_utility
+            macro_consumption_per_capita,
+            utility=self.regional_utility,
+            regional_time_preference=self.regional_time_preference_rates(
+                macro_region_names
+            ),
         )
+
+    def regional_time_preference_rates(self, macro_region_names) -> Optional[np.ndarray]:
+        """The pure rate of time preference of each macro region, in the order of
+        macro_region_names, or None when the option is not set."""
+        return _by_region(
+            "regional_time_preference", self.regional_time_preference, macro_region_names
+        )
+
+    def check_region_names(self, macro_region_names) -> None:
+        """Raise if a per-region option misses a macro region or names an unknown one."""
+        self.regional_time_preference_rates(macro_region_names)
 
     def borg_seed(self, run_seed) -> Optional[int]:
         """The seed to give the Borg algorithm, or None to keep Borg's own seeding."""

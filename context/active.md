@@ -12,7 +12,8 @@ Last updated: 2026-12-16.
   `justice-v2`, task by task as in the build brief
   `dev-notes/fable/01b_moma_build_brief.md` (git-ignored; plan and reasons in
   `01_moma_plan.md`, findings in `00_review.md`):
-  - B1 pure rate of time preference per region;
+  - [x] B1 pure rate of time preference per region
+    (`regional_time_preference`);
   - B2 run folder, manifest, Borg `maxTime`, stages `pilot` and `joint`;
   - B3 post-processing stages; B4 SLURM scripts and `status.sh`;
   - B6 single-agent stage and verdict; B5 decile welfare; B7 re-evaluation

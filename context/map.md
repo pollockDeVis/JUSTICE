@@ -18,7 +18,7 @@ restructuring is done.
 | `justice/abatement/abatement_enerdata.py` | Abatement cost | - | control rate | [abatement](../docs/model/abatement.md) | core |
 | `justice/climate/` | FaIR 2.1.3 coupling, temperature downscaling | - | emissions -> temperature | [climate](../docs/model/climate.md) | core |
 | `justice/damage/kalkuhl.py` | Kalkuhl-Wenz damages | - | temperature -> damages | [damages](../docs/model/damages.md) | core |
-| `justice/welfare/social_welfare_function.py` | Welfare; regional welfare with linear or isoelastic utility | - | consumption per capita -> welfare | [welfare](../docs/model/welfare.md) | core, MOMA |
+| `justice/welfare/social_welfare_function.py` | Welfare; regional welfare with linear or isoelastic utility and an optional time preference rate per region | - | consumption per capita -> welfare | [welfare](../docs/model/welfare.md) | core, MOMA |
 | `justice/objectives/objective_functions.py` | Objectives of the optimizations | - | model outputs | [objectives](../docs/model/objectives.md) | core |
 | `config/` | Default parameters of the modules and welfare functions; model config | - | - | - | legacy |
 | `justice/util/data_loader.py`, `model_time.py`, `enumerations.py`, `regional_configuration.py` | Data loading, time horizon, enums, region maps | - | `data/input` | [regions](../docs/reference/regions.md) | legacy |
