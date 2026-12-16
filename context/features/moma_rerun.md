@@ -9,28 +9,22 @@ done. Budget: 100 lines.
 ## Left to build
 
 1. **HPC environment** (the user): uv on the cluster, MM-Borg compiled again.
-2. **Job setup** (step 5 of the handoff note):
-   - separate entry points for the joint and the single-agent run, with
-     arguments instead of hand edits of `analysis/hpc_run.py`;
-   - one folder per run (for example
-     `data/runs/moma_joint/<jobid>_<seed>/`), each with a `manifest.json`
-     (commit, config, arguments, seeds, SLURM job id, times, status) and a
-     `DONE` marker;
-   - Borg `maxTime` just under the SLURM walltime, so a run always writes its
-     archive;
+2. **Job setup** (step 5 of the handoff note): entry points, run folders,
+   manifest, `DONE` markers, Borg `maxTime` and the snapshot interval are
+   done (`analysis/moma_pipeline`, B2). Left:
    - a launcher that retries a failed start and skips finished runs;
-     `--requeue` for node failures;
+     `--requeue` for node failures (B4);
    - the 15 single-agent runs as one job array (index to profile and region),
-     started with a SLURM dependency;
-   - snapshots every 1,000 evaluations if `libborgmm.so` exports
-     `BORG_Algorithm_output_frequency` (`nm -D`);
+     started with a SLURM dependency (B4, B6);
+   - `nm -D libborgmm.so` on the cluster: the source exports
+     `BORG_Algorithm_output_frequency` and `ms_max_time`;
    - memory per rank from `sacct` on the January jobs (16 GB per core was
      probably far too much);
    - the single-agent array without its test settings (10 minutes, 200
      evaluations); a smaller budget first, extended only while the corrected
      hypervolume still rises.
-3. **Seeding check** (fix 5): trial runs on the HPC (user), and the Borg C
-   source: do `borgms` and `borgmm` reseed in `ms_run`?
+3. **Seeding check** (fix 5): trial runs on the HPC with
+   `--log-evaluations` (user). The C source does not reseed in `ms_run`.
 4. **Pilot** (fix 6): 5 islands, 10,000 to 20,000 evaluations per island, all
    fixes, a smaller welfare epsilon than 10 (user). Then
    `analysis/check_archive_direction.py` and `analysis/pilot_epsilons.py`;

@@ -48,6 +48,12 @@ All in [docs/moma_options.md](../docs/moma_options.md); dated 2026-12-16.
 
 ## Legacy statements found wrong
 
+- 2026-12-16: fix 5 said the `v1.1.0` parallel Borg runs were "not
+  reproducible" because Borg seeded itself; the C source never seeds
+  `libborgmm.so`, so every rank probably started from the generator's
+  default seed (read, not tested;
+  [docs](../docs/moma_options.md#what-the-borg-c-source-says-mm-borg-distribution-read-2026-12-16)).
+
 - 2026-12-15: the comment in `transform_data` (`hypervolume.py`) that DEAP
   handles maximized objectives; it assumes minimization (fix 8).
 - 2026-12-11: the NU Methods describe the start-year rule as a clamp with a 0%

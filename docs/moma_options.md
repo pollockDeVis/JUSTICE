@@ -275,3 +275,128 @@ bit-identical; every MOMA site passes the rates in the region order.
 Checked on Dec 16, 2026: the objectives of the five sites for random
 policies, with no options block and with the rerun options, are
 bit-identical to `justice-v2` (`06d5670`).
+
+## The rerun pipeline
+
+`analysis/moma_pipeline` runs the rerun as one command per stage, each a thin
+call to the existing functions:
+
+```
+python -m analysis.moma_pipeline <stage> --run <run folder> ...
+```
+
+Exit code 0 means done or skipped, 3 `NEEDS_DECISION`, anything else failed.
+A command can be started from any folder; it works from the repository root.
+
+### Game files
+
+`analysis/games/<game>.json` is a MOMA config with the keys of
+`analysis/momadps_config.json` plus a `game` block (`name`, `seeds`,
+`islands`, `nfe_per_island`, `pilot_nfe_per_island`) and the options of the
+game. `g0.json` is `momadps_config.json` plus the block (seeds 66 and 555);
+`g1.json` and `g1m.json` add `regional_time_preference` (seed 66). The tests
+check that the other keys equal `momadps_config.json` and that `g0.json`
+gives bit-identical objectives. `g2.json` and `g3.json` come with the decile
+welfare (B5).
+
+### Run folder
+
+```
+<run>/config.json  manifest.json  STATUS
+<run>/00_prepilot/  01_pilot/  02_joint/seed_<s>/  03_reference/  04_game/
+<run>/05_reeval/    06_single/profile_<p>/agent_<k>/    07_convergence/
+```
+
+- `config.json` is the game file as `prepilot` found it, plus the epsilons
+  from the pilot (`epsilons` stage). Every later stage reads it; the game file
+  is never edited. If the game file changes after `prepilot` created the run
+  folder, `prepilot` refuses to go on: start a new run folder.
+- Each stage ends by writing a marker in its folder: `DONE` for the stage
+  that owns the folder, `DONE.<stage>` for a stage that shares it (`epsilons`
+  in `01_pilot`). A stage that finds its marker returns at once with exit
+  code 0. A stage that starts without it first empties what it writes: the
+  owner the whole folder, the others their own files. So a requeued job
+  starts the stage again from scratch. To redo a finished stage, delete its
+  marker; the later stages are not redone unless their markers are deleted
+  too.
+- `STATUS` has one line per stage, `<stage> RUNNING|DONE|FAILED|NEEDS_DECISION
+  <time>`, rewritten in place under a lock file (several jobs of the
+  single-agent array write it at once).
+- `manifest.json`: the game, the SHA-256 of its file, the commit
+  (`git rev-parse HEAD`, or the file `COMMIT` in the repository root when
+  the code came by rsync without `.git`, with a flag for modified files),
+  the packages (`uv pip freeze`, or the installed distributions when uv is
+  not on the PATH), the host and SLURM job, and per stage its arguments,
+  seeds, start, end, status, commit and job.
+- Under `mpirun` every rank runs the command; only rank 0 writes files. A
+  serial stage started under `mpirun` does its work on rank 0 only.
+
+### Stages so far
+
+| Stage | Does |
+|---|---|
+| `prepilot --game --run [--n-policies 100]` | Creates `config.json` and `manifest.json`. Evaluates 100 policies drawn uniformly within the lever bounds (`numpy.random.default_rng(0)`, one draw of 100 x 175 values) with `model_wrapper_momadps` and the game's config, serially. Pilot epsilon of a region = 2% of the range of its welfare over them; 0.01 for the fraction. Writes `policies.csv`, `ranges.json`, `pilot_epsilons.json` and `config_pilot.json` (the config with the pilot epsilons). |
+| `pilot --run [--nfe] [--max-time-hours]` | `run_optimization_momadps` with `config_pilot.json`, the first seed of the game and `run_dir=01_pilot`. `--nfe` is per island (default: the game's `pilot_nfe_per_island`). |
+| `epsilons --run` | `analysis/pilot_epsilons.analyse` on the final snapshot of each island (`mm_intermediate/mm_<i>/<nfe>.csv`; without island snapshots, the run's final archive). Every direction check must be `ok`, else FAILED. Epsilons = 1% of each welfare range on the pilot front; if the front at those epsilons has more than 2,000 policies, 2%, then 5%. Fraction 0.01. Writes `pilot_report.json`, `epsilons.json` and the epsilons into `config.json`. |
+| `seeds --game` | Prints the seeds of the game, space-separated. |
+| `joint --run --seed [--nfe] [--max-time-hours]` | `run_optimization_momadps` with `config.json` into `02_joint/seed_<s>`. Needs the `epsilons` stage; refuses a seed the game does not list. |
+
+`pilot` and `joint` also take `--optimizer` (`MMBorgMOEA` by default;
+`EpsNSGAII` runs serially, for tests), `--population-size` (100),
+`--snapshot-every` (1,000) and `--log-evaluations`. With MM-Borg they set
+`BORG_ISLANDS` from the game block, and fail if the environment already holds
+another value. After the run, rank 0 writes `final_archive.csv` (the
+archive the optimizer returns) and `epsilon_progress.csv`.
+
+### Settings of the parallel Borg
+
+`run_optimization_momadps` and `run_single_agent_momadps` take four optional
+arguments; their defaults keep the v1.1.0 behavior, and only `MSBorgMOEA` and
+`MMBorgMOEA` receive the Borg settings:
+
+- `run_dir`: the output folder, instead of
+  `<datapath>/MOMADPS_<year>_<month>_<random>_ref<scenario>_<seed>`.
+- `max_time_hours`: passed to `solveMPI(maxTime=...)`, Borg's own
+  wall-clock limit. Borg then stops and returns its archive, so a run killed
+  at the SLURM walltime no longer leaves nothing. Keep it well under the
+  job's walltime.
+- `output_frequency`: Borg writes a runtime snapshot (the island archive)
+  every this many evaluations, through `BORG_Algorithm_output_frequency`;
+  Borg's default is 100. If the library does not export the symbol, a
+  message says so and the default stays.
+- `log_evaluations`: every rank appends each evaluation it runs to
+  `evaluations/island_<i>_rank_<r>.txt` in the run folder: the start time,
+  then the decision variables as Borg passed them. Sorted by time, the first
+  100 lines of an island are its initial population, which is what the
+  seeding check compares. This is written in Python, because the C option
+  (`solveMPI(allEvaluations=...)`) does not exist in `libborgmm.so` (below).
+
+### What the Borg C source says (MM-Borg distribution, read 2026-12-16)
+
+- `libborgmm.so` is built from `borgmm.c`, which includes `borgms.c` and
+  `borg.c`. `BORG_Algorithm_ms_max_time` and
+  `BORG_Algorithm_output_frequency` are defined in `borgms.c` outside any
+  conditional, so both MPI libraries export them.
+  `BORG_Algorithm_output_evaluations` sits in `#ifndef _BORG_MMDRIVER_H_`, so
+  it is compiled into `libborgms.so` only, and only the master-slave loop
+  writes the evaluation file.
+- No MPI driver seeds the random number generator: `BORG_Random_seed` (in
+  `borg.c`) is called by neither `borgms.c` nor `borgmm.c`, and
+  `BORG_Algorithm_ms_run` does not reseed. The seed fix 5 sets before
+  `solveMPI` therefore stays in force.
+- Without a seed the generator (`mt19937ar.c`) starts from its built-in
+  default seed. The Python wrapper seeds only the library it loads at import
+  (`Configuration.initialize`); `setBorgLibrary` then loads `libborgmm.so`,
+  which nobody seeds. So in the v1.1.0 MM runs every rank started from the
+  same generator state, whatever the run seed. Not tested; the seeding check
+  on the cluster (three runs with the evaluation log) shows it.
+
+Tests (`tests/test_moma_pipeline.py`): a serial dry run of `prepilot`,
+`pilot`, `epsilons` and `joint` (EpsNSGAII, two climate members) writes the
+layout above and a second call skips every stage; the STATUS, manifest, marker
+and rank rules; the epsilons from synthetic island archives, including the
+2% and 5% steps and a failed direction check; the pipeline evaluates the same
+problem as `run_optimization_momadps` (constants, levers, outcomes);
+`g0.json` and `momadps_config.json` give bit-identical objectives for three
+random policies (50 climate members); the Borg settings reach `solveMPI` only
+when set, through a fake Borg module.

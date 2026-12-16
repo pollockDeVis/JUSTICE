@@ -122,21 +122,133 @@ def _seed_borg_for_rank(base_seed: int, runtime_dir: Optional[str]) -> int:
     return rank_seed
 
 
-def _borg_algorithm_kwargs(algorithm_class, moma_options: MomaOptions, seed) -> dict:
-    """Extra optimize() arguments for a MOMA run: the Borg seed, if opted in."""
+def _borg_algorithm_kwargs(
+    algorithm_class,
+    moma_options: MomaOptions,
+    seed,
+    max_time_hours: Optional[float] = None,
+    output_frequency: Optional[int] = None,
+    log_evaluations: bool = False,
+) -> dict:
+    """Extra optimize() arguments for a MOMA run with the parallel Borg: the Borg seed
+    (if opted in), the wall-clock limit, the snapshot interval and the evaluation log.
+    Settings left at None (or False) are not passed, so the Borg call is the v1.1.0
+    one; other optimizers get none of them."""
+    if algorithm_class not in (MSBorgMOEA, MMBorgMOEA):
+        return {}
+    kwargs = {}
     borg_seed = moma_options.borg_seed(seed)
-    if borg_seed is not None and algorithm_class in (MSBorgMOEA, MMBorgMOEA):
-        return {"seed": borg_seed}
-    return {}
+    if borg_seed is not None:
+        kwargs["seed"] = borg_seed
+    if max_time_hours is not None:
+        kwargs["max_time_hours"] = float(max_time_hours)
+    if output_frequency is not None:
+        kwargs["output_frequency"] = int(output_frequency)
+    if log_evaluations:
+        kwargs["log_evaluations"] = True
+    return kwargs
+
+
+EVALUATIONS_DIR = "evaluations"
+
+
+def _mm_island(rank: int, size: Optional[int], islands: int) -> int:
+    """The island of an MPI rank in the multi-master Borg (-1: the controller),
+    as BORG_Algorithm_ms_run in borgmm.c assigns them."""
+    if islands <= 1 or size is None:
+        return 0
+    if rank == 0:
+        return -1
+    island = (rank - 1) // ((size - 1) // islands)
+    return rank % islands if island >= islands else island
+
+
+def _logging_callback(callback, runtime_dir: str, islands: int):
+    """Wrap a Borg callback so that every evaluation is logged on the rank that
+    runs it: one line per evaluation, the start time (seconds since the epoch)
+    followed by the decision variables as Borg passed them. The file is
+    <runtime_dir>/evaluations/island_<i>_rank_<r>.txt; sorting an island's lines by
+    time gives the order in which its master sent the solutions, so the first
+    population-size lines are its initial population (the seeding check)."""
+    import time
+
+    rank = _mpi_rank()
+    island = _mm_island(rank, _mpi_size(), islands)
+    path = os.path.join(
+        runtime_dir, EVALUATIONS_DIR, f"island_{island}_rank_{rank}.txt"
+    )
+    state = {"file": None}
+
+    def cb(*x):
+        if state["file"] is None:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            state["file"] = open(path, "a", buffering=1, encoding="utf-8")
+        state["file"].write(
+            " ".join([repr(time.time())] + [repr(float(v)) for v in x]) + "\n"
+        )
+        return callback(*x)
+
+    return cb
+
+
+def _set_output_frequency(configuration, output_frequency: int) -> bool:
+    """Ask the loaded Borg library to write a runtime snapshot every
+    output_frequency evaluations (Borg's default is 100). The symbol may be missing
+    from a library; then the default stays and False is returned."""
+    from ctypes import c_int
+
+    setter = getattr(configuration.libborg, "BORG_Algorithm_output_frequency", None)
+    if setter is None:
+        if _mpi_rank() == 0:
+            print(
+                "[Borg] BORG_Algorithm_output_frequency is not exported by the "
+                "library; the snapshot interval stays at Borg's default (100)",
+                flush=True,
+            )
+        return False
+    setter(c_int(int(output_frequency)))
+    return True
+
+
+def _solve_mpi(borg, configuration, islands, max_evaluations, runtime, settings):
+    """borg.solveMPI with the optional settings of a MOMA run. Without them the call
+    is the v1.1.0 one (islands, maxEvaluations, runtime)."""
+    solve_kwargs = {
+        "islands": islands,
+        "maxEvaluations": int(max_evaluations),
+        "runtime": runtime,
+    }
+    if settings.get("max_time_hours") is not None:
+        solve_kwargs["maxTime"] = float(settings["max_time_hours"])
+    if settings.get("output_frequency") is not None:
+        _set_output_frequency(configuration, settings["output_frequency"])
+    return borg.solveMPI(**solve_kwargs)
 
 
 class MSBorgMOEA(BorgMOEA):
     """Master–Slave Borg (islands = 1)."""
 
-    def __init__(self, problem, epsilons, population_size=None, seed=None, **kwargs):
+    def __init__(
+        self,
+        problem,
+        epsilons,
+        population_size=None,
+        seed=None,
+        max_time_hours=None,
+        output_frequency=None,
+        log_evaluations=False,
+        **kwargs,
+    ):
         # seed: None keeps Borg's own seeding (v1.1.0); otherwise every rank is
         # seeded with seed + MPI rank (see _seed_borg_for_rank)
         self.borg_seed = seed
+        # wall-clock limit in hours, snapshot interval, evaluation log (None, None,
+        # False: the v1.1.0 call; see _solve_mpi and _logging_callback)
+        self.borg_settings = {
+            "max_time_hours": max_time_hours,
+            "output_frequency": output_frequency,
+        }
+        self.log_evaluations = bool(log_evaluations)
         super().__init__(
             problem,
             epsilons,
@@ -160,6 +272,9 @@ class MSBorgMOEA(BorgMOEA):
         nobjs = self.problem.nobjs
         nconstr = getattr(self.problem, "nconstr", 0)
         callback = self._make_callback()
+        runtime_dir = os.environ.get("BORG_RUNTIME_DIR")
+        if self.log_evaluations:
+            callback = _logging_callback(callback, runtime_dir or ".", islands=1)
         borg = Borg(nvars, nobjs, nconstr, callback)
 
         self._set_bounds(borg)
@@ -171,11 +286,14 @@ class MSBorgMOEA(BorgMOEA):
         try:
             Configuration.startMPI()
             if self.borg_seed is not None:
-                _seed_borg_for_rank(self.borg_seed, os.environ.get("BORG_RUNTIME_DIR"))
-            borg_result = borg.solveMPI(
+                _seed_borg_for_rank(self.borg_seed, runtime_dir)
+            borg_result = _solve_mpi(
+                borg,
+                Configuration,
                 islands=1,
-                maxEvaluations=int(max_evaluations),
+                max_evaluations=max_evaluations,
                 runtime=b"ms.runtime",
+                settings=self.borg_settings,
             )
         finally:
             Configuration.stopMPI()
@@ -204,11 +322,28 @@ class MSBorgMOEA(BorgMOEA):
 class MMBorgMOEA(BorgMOEA):
     """Multi-Master Borg (requires islands*(workers+1)+1 MPI ranks)."""
 
-    def __init__(self, problem, epsilons, population_size=None, seed=None, **kwargs):
+    def __init__(
+        self,
+        problem,
+        epsilons,
+        population_size=None,
+        seed=None,
+        max_time_hours=None,
+        output_frequency=None,
+        log_evaluations=False,
+        **kwargs,
+    ):
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
         # seed: None keeps Borg's own seeding (v1.1.0); otherwise every rank is
         # seeded with seed + MPI rank (see _seed_borg_for_rank)
         self.borg_seed = seed
+        # wall-clock limit in hours, snapshot interval, evaluation log (None, None,
+        # False: the v1.1.0 call; see _solve_mpi and _logging_callback)
+        self.borg_settings = {
+            "max_time_hours": max_time_hours,
+            "output_frequency": output_frequency,
+        }
+        self.log_evaluations = bool(log_evaluations)
         super().__init__(
             problem,
             epsilons,
@@ -232,7 +367,10 @@ class MMBorgMOEA(BorgMOEA):
         nvars = self.problem.nvars
         nobjs = self.problem.nobjs
         nconstr = getattr(self.problem, "nconstr", 0)
+        runtime_dir = os.environ.get("BORG_RUNTIME_DIR")
         callback = self._make_callback()
+        if self.log_evaluations and runtime_dir is not None:
+            callback = _logging_callback(callback, runtime_dir, islands=self._islands)
         borg = Borg(nvars, nobjs, nconstr, callback)
 
         self._set_bounds(borg)
@@ -244,7 +382,6 @@ class MMBorgMOEA(BorgMOEA):
                 flush=True,
             )
 
-        runtime_dir = os.environ.get("BORG_RUNTIME_DIR")
         if runtime_dir is None:
             raise RuntimeError(
                 "BORG_RUNTIME_DIR is not set. "
@@ -257,10 +394,13 @@ class MMBorgMOEA(BorgMOEA):
             Configuration.startMPI()
             if self.borg_seed is not None:
                 _seed_borg_for_rank(self.borg_seed, runtime_dir)
-            borg_result = borg.solveMPI(
+            borg_result = _solve_mpi(
+                borg,
+                Configuration,
                 islands=self._islands,
-                maxEvaluations=int(max_evaluations),
+                max_evaluations=max_evaluations,
                 runtime=runtime_template,
+                settings=self.borg_settings,
             )
         finally:
             Configuration.stopMPI()
@@ -491,8 +631,20 @@ def run_optimization_momadps(
     evaluator=Evaluator.SequentialEvaluator,
     reference_ssp_rcp_scenario_index=2,
     mapping_base_path="data/input",
+    run_dir=None,
+    max_time_hours=None,
+    output_frequency=None,
+    log_evaluations=False,
 ):
-    """Configure and run the MOMADPS optimization experiment."""
+    """Configure and run the MOMADPS optimization experiment.
+
+    run_dir: the output folder; None (default) creates
+    <datapath>/MOMADPS_<year>_<month>_<random>_ref<scenario>_<seed>.
+    max_time_hours, output_frequency, log_evaluations: settings of the parallel Borg
+    (MSBorgMOEA, MMBorgMOEA): its wall-clock limit in hours, its runtime snapshot
+    interval in evaluations, and a log of every evaluation per rank (see
+    _borg_algorithm_kwargs). The defaults keep the v1.1.0 call; other optimizers
+    ignore them."""
     with open(config_path, "r", encoding="utf-8") as file:
         config = json.load(file)
 
@@ -653,6 +805,8 @@ def run_optimization_momadps(
             f"MOMADPS_{timestamp}_{random_number}_ref{reference_ssp_rcp_scenario_index}_{seed}",
         )
     )
+    if run_dir is not None:
+        directory_name = os.path.abspath(run_dir)
     os.environ["BORG_RUNTIME_DIR"] = directory_name
     os.makedirs(directory_name, exist_ok=True)
 
@@ -701,7 +855,14 @@ def run_optimization_momadps(
             convergence=convergence,
             population_size=population_size,
             algorithm=algorithm_class,
-            **_borg_algorithm_kwargs(algorithm_class, moma_options, seed),
+            **_borg_algorithm_kwargs(
+                algorithm_class,
+                moma_options,
+                seed,
+                max_time_hours=max_time_hours,
+                output_frequency=output_frequency,
+                log_evaluations=log_evaluations,
+            ),
         )
 
     if (
@@ -741,6 +902,10 @@ def run_single_agent_momadps(
     reference_ssp_rcp_scenario_index: int = 2,
     mapping_base_path: str = "data/input",
     epsilons: Optional[list[float]] = None,
+    run_dir: Optional[str] = None,
+    max_time_hours: Optional[float] = None,
+    output_frequency: Optional[int] = None,
+    log_evaluations: bool = False,
 ):
     """
     Re-run an adaptive MOMADPS optimization where only one macro agent is allowed to
@@ -756,6 +921,9 @@ def run_single_agent_momadps(
     The objectives:
         * Maximize the selected agent's welfare (macro-specific).
         * Minimize the fraction of ensemble runs above the temperature threshold.
+
+    run_dir, max_time_hours, output_frequency, log_evaluations: as in
+    run_optimization_momadps (None, None, None, False: the v1.1.0 behavior).
     """
 
     with open(config_path, "r", encoding="utf-8") as file:
@@ -929,6 +1097,8 @@ def run_single_agent_momadps(
             f"{reference_ssp_rcp_scenario_index}_{seed}",
         )
     )
+    if run_dir is not None:
+        directory_name = os.path.abspath(run_dir)
     os.environ["BORG_RUNTIME_DIR"] = directory_name
     os.makedirs(directory_name, exist_ok=True)
 
@@ -968,7 +1138,14 @@ def run_single_agent_momadps(
             convergence=convergence,
             population_size=population_size,
             algorithm=algorithm_class,
-            **_borg_algorithm_kwargs(algorithm_class, moma_options, seed),
+            **_borg_algorithm_kwargs(
+                algorithm_class,
+                moma_options,
+                seed,
+                max_time_hours=max_time_hours,
+                output_frequency=output_frequency,
+                log_evaluations=log_evaluations,
+            ),
         )
 
     if (

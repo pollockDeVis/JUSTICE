@@ -1,0 +1,142 @@
+"""
+Command line of the MOMA pipeline: one subcommand per stage.
+
+    python -m analysis.moma_pipeline prepilot --game analysis/games/g0.json --run RUN
+    mpirun ... python -m analysis.moma_pipeline pilot --run RUN \
+        --nfe 20000 --max-time-hours 1
+    python -m analysis.moma_pipeline epsilons --run RUN
+    python -m analysis.moma_pipeline seeds --game analysis/games/g0.json
+    mpirun ... python -m analysis.moma_pipeline joint --run RUN --seed 66 \
+        --nfe 200000 --max-time-hours 8
+
+Run from anywhere: paths are resolved first, then the command works from the
+repository root (the model reads data/input relative to it). Exit code 0: done or
+skipped; 3: NEEDS_DECISION; anything else: failed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from analysis.moma_pipeline.runfolder import (
+    EXIT_FAILED,
+    REPO_ROOT,
+    StageFailed,
+)
+
+OPTIMIZERS = ["MMBorgMOEA", "MSBorgMOEA", "EpsNSGAII"]
+SNAPSHOT_EVERY = 1000  # evaluations between Borg runtime snapshots (Borg: 100)
+
+
+def _path(value: str) -> Path:
+    return Path(value).expanduser().resolve()
+
+
+def _add_optimizer_arguments(parser: argparse.ArgumentParser, nfe_help: str) -> None:
+    parser.add_argument("--nfe", type=int, default=None, help=nfe_help)
+    parser.add_argument(
+        "--max-time-hours",
+        type=float,
+        default=None,
+        help="Borg's own wall-clock limit (solveMPI maxTime); keep it "
+        "well under the job's walltime",
+    )
+    parser.add_argument(
+        "--optimizer",
+        choices=OPTIMIZERS,
+        default="MMBorgMOEA",
+        help="EpsNSGAII runs serially, for tests",
+    )
+    parser.add_argument("--population-size", type=int, default=100)
+    parser.add_argument(
+        "--snapshot-every",
+        type=int,
+        default=SNAPSHOT_EVERY,
+        help="evaluations between Borg's runtime snapshots, if the "
+        "library exports BORG_Algorithm_output_frequency "
+        "(0: keep Borg's default of 100)",
+    )
+    parser.add_argument(
+        "--log-evaluations",
+        action="store_true",
+        help="log every evaluation per rank under evaluations/ (for the seeding check)",
+    )
+
+
+def _settings(args: argparse.Namespace) -> dict:
+    return {
+        "optimizer": args.optimizer,
+        "population_size": args.population_size,
+        "max_time_hours": args.max_time_hours,
+        "output_frequency": args.snapshot_every or None,
+        "log_evaluations": bool(args.log_evaluations),
+    }
+
+
+def parser() -> argparse.ArgumentParser:
+    top = argparse.ArgumentParser(
+        prog="python -m analysis.moma_pipeline", description=__doc__.split("\n\n")[0]
+    )
+    stages = top.add_subparsers(dest="stage", required=True)
+
+    p = stages.add_parser(
+        "prepilot",
+        help="random policies -> pilot epsilons; creates config.json and manifest.json",
+    )
+    p.add_argument("--game", type=_path, required=True)
+    p.add_argument("--run", type=_path, required=True)
+    p.add_argument("--n-policies", type=int, default=100)
+
+    p = stages.add_parser("pilot", help="joint optimization with the pilot epsilons")
+    p.add_argument("--run", type=_path, required=True)
+    _add_optimizer_arguments(
+        p, "evaluations per island (default: the game's pilot_nfe_per_island)"
+    )
+
+    p = stages.add_parser("epsilons", help="final epsilons from the pilot front")
+    p.add_argument("--run", type=_path, required=True)
+
+    p = stages.add_parser("seeds", help="print the seeds of a game")
+    p.add_argument("--game", type=_path, required=True)
+
+    p = stages.add_parser("joint", help="joint optimization, one seed")
+    p.add_argument("--run", type=_path, required=True)
+    p.add_argument("--seed", type=int, required=True)
+    _add_optimizer_arguments(
+        p, "evaluations per island (default: the game's nfe_per_island)"
+    )
+    return top
+
+
+def run(args: argparse.Namespace) -> int:
+    from analysis.moma_pipeline import game as g
+    from analysis.moma_pipeline import optimization as opt
+
+    if args.stage == "seeds":
+        print(" ".join(str(s) for s in g.check_game(g.load_game(args.game))["seeds"]))
+        return 0
+    if args.stage == "prepilot":
+        return opt.prepilot(args.game, args.run, n_policies=args.n_policies)
+    if args.stage == "pilot":
+        return opt.pilot(args.run, args.nfe, _settings(args))
+    if args.stage == "epsilons":
+        return opt.epsilons(args.run)
+    if args.stage == "joint":
+        return opt.joint(args.run, args.seed, args.nfe, _settings(args))
+    raise AssertionError(args.stage)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    os.chdir(REPO_ROOT)
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    try:
+        return run(args)
+    except StageFailed as error:
+        print(f"error: {error}", file=sys.stderr, flush=True)
+        return EXIT_FAILED

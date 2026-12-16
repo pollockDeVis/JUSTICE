@@ -41,6 +41,13 @@ replaced it; git keeps the old text. Budget: 400 lines.
 
 Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
 
+- 2026-12-16: the rerun runs as `python -m analysis.moma_pipeline <stage>`
+  with one run folder per game, as the build brief specifies (B2). Stages that
+  share a folder have their own marker, `DONE.<stage>`; a run folder is bound
+  to its game file (SHA-256 in the manifest); Borg snapshots every 1,000
+  evaluations by default; the evaluation log for the seeding check is written
+  in Python, because `libborgmm.so` has no `output_evaluations`
+  ([docs](../docs/moma_options.md#the-rerun-pipeline)).
 - 2026-12-16: region-specific MOMA options are written by macro-region name;
   a missing or unknown name is an error, and the model's order is the key
   order of `R5_regions.json`. The first is `regional_time_preference` (B1 of

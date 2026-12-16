@@ -14,7 +14,8 @@ Last updated: 2026-12-16.
   `01_moma_plan.md`, findings in `00_review.md`):
   - [x] B1 pure rate of time preference per region
     (`regional_time_preference`);
-  - B2 run folder, manifest, Borg `maxTime`, stages `pilot` and `joint`;
+  - [x] B2 run folder, manifest, Borg `maxTime`, stages `pilot` and `joint`
+    (`analysis/moma_pipeline`, `analysis/games/g0`, `g1`, `g1m`);
   - B3 post-processing stages; B4 SLURM scripts and `status.sh`;
   - B6 single-agent stage and verdict; B5 decile welfare; B7 re-evaluation
     on 1001 members.

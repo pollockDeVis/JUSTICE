@@ -9,9 +9,10 @@ Remove an entry when it is fixed. Budget: 100 lines.
   (direction) and its convergence figure (hypervolume) may be affected. Any
   other `MSBorgMOEA` or `MMBorgMOEA` run with a maximized objective too.
   Not checked (MOMA notes, `known_issues_momadps.md`, items 5 and 7).
-- Whether `borgms` and `borgmm` reseed themselves in `ms_run` is not checked;
-  needs the Borg C source on the cluster (fix 5,
-  [docs](../docs/moma_options.md)).
+- The MOMA runs of `v1.1.0` probably started every Borg rank from the same
+  generator state (the source never seeds `libborgmm.so`); not tested, the
+  seeding check on the cluster shows it
+  ([docs](../docs/moma_options.md#what-the-borg-c-source-says-mm-borg-distribution-read-2026-12-16)).
 - The default hypervolume normalization (scaler fitted on the reference set)
   leaves most MOMA island solutions outside the box; pass
   `normalization_bounds` (fix 8, [docs](../docs/moma_options.md)).
@@ -25,9 +26,9 @@ Remove an entry when it is fixed. Budget: 100 lines.
   `pyproject.toml` and `.basedpyright/baseline.json` ([roadmap.md](roadmap.md)).
 - The utilities, the visualizer, the solvers, RL and the scripts are not yet
   linted or type-checked (core model first).
-- The run scripts are edited by hand between runs (`run_optimization.py`,
-  `analysis/hpc_run.py`), and the SLURM scripts still hold test settings
-  ([features/moma_rerun.md](features/moma_rerun.md)).
+- The NU and old MOMA run scripts are edited by hand between runs
+  (`run_optimization.py`, `analysis/hpc_run.py`); the rerun uses
+  `analysis/moma_pipeline` instead.
 - Data files are in git (`data/input`, 77 MB; some test arrays through LFS);
   there is no hook against new ones yet.
 
