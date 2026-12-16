@@ -258,7 +258,7 @@ def model_wrapper_momadps(**kwargs):
             n_rbfs=(n_inputs_rbf + 2), n_inputs=n_inputs_rbf, n_outputs=n_outputs_rbf
         )
         decision_vars = np.concatenate((centers, radii, weights))
-        rbf.set_decision_vars(decision_vars)
+        moma_options.set_rbf_policy(rbf, decision_vars)
         macro_rbfs.append(rbf)
 
     emission_constraint = moma_options.emission_control_constraint(
@@ -498,7 +498,7 @@ def model_wrapper_momadps_single_agent(**kwargs):
             n_rbfs=(n_inputs_rbf + 2), n_inputs=n_inputs_rbf, n_outputs=n_outputs_rbf
         )
         decision_vars = np.concatenate((centers, radii, weights))
-        rbf.set_decision_vars(decision_vars)
+        moma_options.set_rbf_policy(rbf, decision_vars)
         macro_rbfs.append(rbf)
 
     emission_constraint = moma_options.emission_control_constraint(

@@ -245,7 +245,9 @@ class NashProfileSimulator:
         self.prev_dtemp.fill(0.0)
 
         for i in range(self.n_agents):
-            self.macro_rbfs[i].set_decision_vars(self.policy_bank[i, actions[i], :])
+            self.moma_options.set_rbf_policy(
+                self.macro_rbfs[i], self.policy_bank[i, actions[i], :]
+            )
 
         for t in range(self.n_timesteps):
             self.constrained_ecr[:, t, :] = (

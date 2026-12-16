@@ -191,7 +191,26 @@ class RBF:
 
         return self.c_i.shape, self.r_i.shape, self.w_i.shape
 
+    def set_parameters(self, centers, radii, weights):
+        """Set the network from its named parameters.
+
+        centers and radii hold n_rbfs x n_inputs values and weights n_rbfs x n_outputs
+        values, row by row (RBF first), as arrays of that shape or flat. Unlike
+        set_decision_vars, which reads one vector with the centers and radii of each
+        RBF and input interleaved, each value is used as named. The weights are
+        normalized to sum to 1 per output, as in set_decision_vars."""
+        self.centers = np.array(centers, dtype=float).reshape((self.n_rbfs, self.n_inputs))
+        self.radii = np.array(radii, dtype=float).reshape((self.n_rbfs, self.n_inputs))
+        weights = np.array(weights, dtype=float).reshape((self.n_rbfs, self.n_outputs))
+        self.weights = weights / weights.sum(axis=0)[np.newaxis, :]
+
     def set_decision_vars(self, decision_vars):
+        """Set the network from one vector with the centers and radii interleaved
+        (center and radius of each RBF and input in turn), then the weights.
+
+        Callers that concatenate (centers, radii, weights) get centers and radii from
+        the wrong positions (MOMA known issue 2); use set_parameters for that layout.
+        The NU code paths keep this method as in v1.1.0."""
         decision_vars = decision_vars.copy()
 
         self.centers = decision_vars[self.c_i].reshape((self.n_rbfs, self.n_inputs))

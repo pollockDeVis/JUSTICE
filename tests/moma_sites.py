@@ -177,3 +177,13 @@ def reset_models():
         function = getattr(wrappers, name)
         if hasattr(function, "justice_instance"):
             del function.justice_instance
+
+
+def agent_vector(config: dict, policy: dict, agent: int) -> np.ndarray:
+    """One agent's policy vector: its centers, radii and weights in blocks."""
+    n_centers, n_radii, n_weights = rbf_lengths(config)
+    return np.array(
+        [policy[f"center {agent} {i}"] for i in range(n_centers)]
+        + [policy[f"radii {agent} {i}"] for i in range(n_radii)]
+        + [policy[f"weights {agent} {i}"] for i in range(n_weights)]
+    )

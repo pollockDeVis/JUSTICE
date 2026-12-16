@@ -305,7 +305,7 @@ def _simulate_profile(
     macro_rbfs: List[RBF] = []
     for i in range(n_macro):
         rbf = RBF(n_rbfs=(n_inputs + 2), n_inputs=n_inputs, n_outputs=1)
-        rbf.set_decision_vars(policy_bank[i, actions[i], :])
+        _G["moma_options"].set_rbf_policy(rbf, policy_bank[i, actions[i], :])
         macro_rbfs.append(rbf)
 
     # --- reuse buffers ---

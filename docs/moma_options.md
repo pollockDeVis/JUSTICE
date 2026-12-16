@@ -21,6 +21,7 @@ The background of each fix is in the MOMA paper notes
 |---|---|---|---|
 | `emission_control_start_mode` | `"rescale"` | `"clip"` | 1 |
 | `emission_control_growth_mode` | `"legacy"` | `"capped"` | 1 |
+| `rbf_parameter_layout` | `"legacy"` | `"named"` | 2 |
 
 ## Fix 1: emission control rate in the start year and after
 
@@ -46,3 +47,22 @@ outputs; the default is now the v1.1.0 rule again, and MOMA opts in to the fix.
 
 In both modes a decrease is held at the previous rate (mitigation is not
 reversed).
+
+## Fix 2: RBF parameter layout
+
+Each MOMA agent's policy is a radial basis function (RBF) network with 5 RBFs
+and 3 inputs. Its levers are named `center m i`, `radii m i` and `weights m i`,
+and every MOMA site passes them as one vector with the centers, radii and
+weights in three blocks. `RBF.set_decision_vars` (`solvers/emodps/rbf.py`)
+reads a different layout, with the center and radius of each RBF and input
+interleaved. So in v1.1.0 (`"legacy"`) the network takes its centers from the
+levers c0, c2, ..., c14, r1, r3, ..., r13 and its radii from c1, c3, ..., c13,
+r0, r2, ..., r14. Some radii then come from center levers in [-1, 1] and some
+centers from radius levers in (0, 1], and the lever names in the archives do not
+match their role. The weights are the last block in both layouts and are read
+correctly.
+
+With `"named"`, the sites call the new `RBF.set_parameters(centers, radii,
+weights)`, which uses each lever as named. `set_decision_vars` and the NU
+wrapper are unchanged. Archives from runs before this fix must be evaluated
+with `"legacy"`, or their policies change meaning.

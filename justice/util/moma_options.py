@@ -20,7 +20,10 @@ The options are listed in docs/moma_options.md, with the reason for each.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields
+from enum import Enum
 from typing import Any, Mapping, Optional
+
+import numpy as np
 
 from justice.util.emission_control_constraint import (
     EmissionControlConstraint,
@@ -35,6 +38,17 @@ MAX_ANNUAL_GROWTH_RATE = 0.04
 MIN_EMISSION_CONTROL_RATE = 0.01
 
 
+class RbfParameterLayout(str, Enum):
+    """How an agent's policy vector (centers, radii, weights in blocks) sets its RBF."""
+
+    # v1.1.0: the vector goes to RBF.set_decision_vars, which reads centers and radii
+    # interleaved, so they come from the wrong positions (known issue 2). Needed to
+    # evaluate archives from runs before this fix.
+    LEGACY = "legacy"
+    # RBF.set_parameters: each lever is used as its name says.
+    NAMED = "named"
+
+
 @dataclass(frozen=True)
 class MomaOptions:
     """Opt-in behavior changes for MOMA; every default is the v1.1.0 behavior."""
@@ -43,10 +57,13 @@ class MomaOptions:
     emission_control_start_mode: str = StartMode.RESCALE.value
     # Fix 1: annual growth limit ("legacy": v1.1.0, "capped": commit 7b7ba25)
     emission_control_growth_mode: str = GrowthMode.LEGACY.value
+    # Fix 2: RBF parameter layout ("legacy": v1.1.0, "named": as the levers are named)
+    rbf_parameter_layout: str = RbfParameterLayout.LEGACY.value
 
     def __post_init__(self):
         StartMode(self.emission_control_start_mode)
         GrowthMode(self.emission_control_growth_mode)
+        RbfParameterLayout(self.rbf_parameter_layout)
 
     @classmethod
     def from_dict(cls, values: Optional[Mapping[str, Any]]) -> "MomaOptions":
@@ -75,4 +92,25 @@ class MomaOptions:
             min_emission_control_rate=MIN_EMISSION_CONTROL_RATE,
             start_mode=self.emission_control_start_mode,
             growth_mode=self.emission_control_growth_mode,
+        )
+
+    def set_rbf_policy(self, rbf, decision_vars) -> None:
+        """Set an agent's RBF from its policy vector.
+
+        decision_vars holds the agent's centers, radii and weights one block after
+        the other, in the order of the levers "center m i", "radii m i" and
+        "weights m i", as all MOMA sites build it from the archives."""
+        if RbfParameterLayout(self.rbf_parameter_layout) is RbfParameterLayout.LEGACY:
+            rbf.set_decision_vars(decision_vars)
+            return
+        (n_centers,), (n_radii,), (n_weights,) = rbf.get_shape()
+        values = np.asarray(decision_vars, dtype=float)
+        if values.shape != (n_centers + n_radii + n_weights,):
+            raise ValueError(
+                f"expected {n_centers + n_radii + n_weights} policy values, got {values.shape}"
+            )
+        rbf.set_parameters(
+            values[:n_centers],
+            values[n_centers : n_centers + n_radii],
+            values[n_centers + n_radii :],
         )

@@ -1713,6 +1713,8 @@ def run_momadps_policy(
     # --- Load config & policy row --------------------------------------------------
     with open(config_path, "r", encoding="utf-8") as f:
         config = json.load(f)
+    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
+    moma_options = MomaOptions.from_config(config)
 
     df = pd.read_csv(policy_csv_path)
     if policy_index < -len(df) or policy_index >= len(df):
@@ -1803,7 +1805,7 @@ def run_momadps_policy(
             n_outputs=1,
         )
         decision_vars = np.concatenate((centers, radii, weights))
-        rbf.set_decision_vars(decision_vars)
+        moma_options.set_rbf_policy(rbf, decision_vars)
         macro_rbfs.append(rbf)
 
     # --- Instantiate JUSTICE -------------------------------------------------------
@@ -1819,10 +1821,7 @@ def run_momadps_policy(
 
     no_of_ensembles = model.__getattribute__("no_of_ensembles")
 
-    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
-    emission_constraint = MomaOptions.from_config(config).emission_control_constraint(
-        emission_start_ts
-    )
+    emission_constraint = moma_options.emission_control_constraint(emission_start_ts)
 
     inv_temperature_range = 1.0 / (max_temperature - min_temperature)
     inv_temperature_change_range = 1.0 / (
