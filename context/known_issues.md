@@ -9,10 +9,13 @@ Remove an entry when it is fixed. Budget: 100 lines.
   (direction) and its convergence figure (hypervolume) may be affected. Any
   other `MSBorgMOEA` or `MMBorgMOEA` run with a maximized objective too.
   Not checked (MOMA notes, `known_issues_momadps.md`, items 5 and 7).
-- The MOMA runs of `v1.1.0` probably started every Borg rank from the same
-  generator state (the source never seeds `libborgmm.so`); not tested, the
-  seeding check on the cluster shows it
-  ([docs](../docs/moma_options.md#what-the-borg-c-source-says-mm-borg-distribution-read-2026-12-16)).
+- The MOMA runs of `v1.1.0` started every Borg rank from the same generator
+  state (the source never seeds `libborgmm.so`). Measured with MM-Borg in the
+  cloud workspace (OpenMPI 4.1.6, two islands): without a seed both islands
+  start from the same population and the run seed changes nothing; with fix 5
+  they differ and a seed reproduces them. To confirm on DelftBlue with
+  `mpi_test.sh` and `SEEDING=1`
+  ([docs](../docs/moma_options.md#fix-5-borg-seeding)).
 - The default hypervolume normalization (scaler fitted on the reference set)
   leaves most MOMA island solutions outside the box; pass
   `normalization_bounds` (fix 8, [docs](../docs/moma_options.md)).

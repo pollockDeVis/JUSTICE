@@ -176,6 +176,34 @@ def test_no_filter_with_five_needs_a_decision(tmp_path):
     assert not (folder / "DONE.candidates").exists()
 
 
+def test_rows_named_by_hand_settle_a_needs_decision(tmp_path):
+    run = _run_with_front(tmp_path, _plane(8, 3))  # no coarse filter leaves five
+    assert cli.main(["candidates", "--run", str(run.path)]) == rf.EXIT_NEEDS_DECISION
+    rows = [0, 2, 4, 6, 7]
+    assert cli.main(["candidates", "--run", str(run.path), "--rows", *map(str, rows)]) == 0
+    folder = run.path / post.REFERENCE_DIR
+    front = g.read_archive(folder / post.FRONT)
+    candidates = g.read_archive(folder / post.CANDIDATES)
+    pd.testing.assert_frame_equal(candidates, front.iloc[rows].reset_index(drop=True))
+    chosen = rf.read_json(folder / "filter.json")["chosen"]
+    assert chosen["rows"] == rows and chosen["by_hand"] is True
+    assert run.read_status()["candidates"].startswith("DONE")
+    assert rf.read_json(run.path / "manifest.json")["stages"]["candidates"]["arguments"] == {
+        "rows": rows}
+
+
+@pytest.mark.parametrize("rows", [[0, 1, 2, 3], [0, 1, 2, 3, 3], [0, 1, 2, 3, 12]])
+def test_rows_by_hand_must_be_five_different_rows_of_the_front(tmp_path, rows):
+    run = _run_with_front(tmp_path, _plane(12, 1))
+    argv = ["candidates", "--run", str(run.path), "--rows", *map(str, rows)]
+    if len(rows) != 5:
+        with pytest.raises(SystemExit):  # argparse: --rows takes five
+            cli.main(argv)
+        return
+    assert cli.main(argv) == rf.EXIT_FAILED
+    assert not (run.path / post.REFERENCE_DIR / "DONE.candidates").exists()
+
+
 # --------------------------------------------------------------------------------
 # payoff
 # --------------------------------------------------------------------------------

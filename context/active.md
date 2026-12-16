@@ -24,7 +24,13 @@ Last updated: 2026-12-16.
   - [x] B5 decile welfare (options without default for the damage and gain
     elasticities and the floor rebalancing; values to come from Palok);
   - [x] B7 re-evaluation on 1001 members (`reevaluate`, `--payoff` for X3).
+  - [x] fix 9: the model after a reset starts from the state of a new model.
+  - [x] DelftBlue tooling: `setup_remote.sh`, `build_borg.sh`,
+    `preflight.sh`, `mpi_test.sh`, `analysis/check_seeding.py`,
+    `candidates --rows`; `moma_hpc/hpc.sh` outside git.
   Launches on DelftBlue by Saturday 19 December.
+- [ ] On DelftBlue: `hpc.sh connect`, `push-borg`, `deploy` (preflight), then
+  `mpi_test.sh` with `SEEDING=1`, the smoke job, then `launch g0`.
 
 ## Next
 

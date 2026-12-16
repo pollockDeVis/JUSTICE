@@ -169,7 +169,23 @@ def choose_filter(grid: pd.DataFrame) -> Mapping[str, Any] | None:
     return five.sort_values(["welfare_share", "fraction_epsilon"]).iloc[0].to_dict()
 
 
-def candidates(run_path: Path) -> int:
+def chosen_rows(front_size: int, rows: Sequence[int]) -> dict[str, Any]:
+    """Five rows of the front named by hand (candidates --rows), as a chosen filter."""
+    rows = [int(r) for r in rows]
+    if len(rows) != N_ACTIONS or len(set(rows)) != N_ACTIONS:
+        raise StageFailed(f"--rows needs {N_ACTIONS} different front rows, got {rows}")
+    if not all(0 <= r < front_size for r in rows):
+        raise StageFailed(f"--rows {rows}: the front has rows 0 to {front_size - 1}")
+    return {
+        "welfare_share": None,
+        "fraction_epsilon": None,
+        "epsilons": None,
+        "rows": rows,
+        "by_hand": True,
+    }
+
+
+def candidates(run_path: Path, rows: Sequence[int] | None = None) -> int:
     run = RunFolder(run_path)
     stage = candidates_stage(run)
 
@@ -177,7 +193,9 @@ def candidates(run_path: Path) -> int:
         run.require(reference_stage(run))
         front = g.read_archive(stage.folder / FRONT)
         grid = coarse_filter_grid(front[g.OBJECTIVES].to_numpy(float))
-        chosen = choose_filter(grid)
+        chosen = (
+            choose_filter(grid) if rows is None else chosen_rows(len(front), rows)
+        )
         counts = grid.pivot(
             index="welfare_share", columns="fraction_epsilon", values="count"
         )
@@ -199,19 +217,20 @@ def candidates(run_path: Path) -> int:
                 "no coarse filter leaves exactly five policies on the front "
                 f"({len(front)} policies); see {stage.folder / 'filter_grid.csv'}"
             )
-        chosen = {
-            key: chosen[key]
-            for key in ["welfare_share", "fraction_epsilon", "epsilons", "rows"]
-        }
+        if rows is None:
+            chosen = {
+                key: chosen[key]
+                for key in ["welfare_share", "fraction_epsilon", "epsilons", "rows"]
+            }
+            how = f"filter {chosen['welfare_share']}, {chosen['fraction_epsilon']}"
+        else:
+            how = "rows named with --rows"
         write_json(stage.folder / "filter.json", {**record, "chosen": chosen})
         front.iloc[chosen["rows"]].to_csv(stage.folder / CANDIDATES, index=False)
-        log(
-            stage.key,
-            f"filter {chosen['welfare_share']}, "
-            f"{chosen['fraction_epsilon']}: front rows {chosen['rows']}",
-        )
+        log(stage.key, f"{how}: front rows {chosen['rows']}")
 
-    return run_stage(run, stage, body, arguments={})
+    arguments = {} if rows is None else {"rows": [int(r) for r in rows]}
+    return run_stage(run, stage, body, arguments=arguments)
 
 
 # --------------------------------------------------------------------------------

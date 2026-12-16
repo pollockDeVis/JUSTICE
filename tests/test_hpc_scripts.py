@@ -18,7 +18,9 @@ import pytest
 import moma_sites
 
 HPC = moma_sites.REPO_ROOT / "analysis" / "hpc"
-SCRIPTS = ["driver.sh", "single_agent_array.sh", "status.sh", "smoke.sh"]
+SCRIPTS = ["driver.sh", "single_agent_array.sh", "status.sh", "smoke.sh", "mpi_test.sh",
+           "build_borg.sh", "preflight.sh", "setup_remote.sh"]
+MODULE_DEFAULT = 'MODULES=${MOMA_MODULES-"2026 cpu openmpi"}'
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
@@ -30,6 +32,25 @@ def test_scripts_parse(script):
 @pytest.mark.skipif(shutil.which("shellcheck") is None, reason="no shellcheck")
 def test_shellcheck_is_clean():
     subprocess.run(["shellcheck", *[str(HPC / s) for s in SCRIPTS]], check=True)
+
+
+@pytest.mark.parametrize("script", [s for s in SCRIPTS
+                                    if s not in ("status.sh", "build_borg.sh")])
+def test_every_job_loads_the_same_modules(script):
+    """One module stack for the environment, Borg and every job: MPI libraries
+    of different stacks are not compatible."""
+    assert MODULE_DEFAULT in (HPC / script).read_text()
+
+
+@pytest.mark.skipif(shutil.which("gcc") is None, reason="no gcc")
+def test_build_borg_refuses_sources_without_the_multi_master_file(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "borg.c").write_text("int x;\n")
+    result = subprocess.run(
+        ["bash", str(HPC / "build_borg.sh"), str(tmp_path / "src"), str(tmp_path / "build")],
+        capture_output=True, text=True)
+    assert result.returncode != 0
+    assert not (tmp_path / "build" / "libborgmm.so").exists()
 
 
 def _python_without_payoff(tmp_path):

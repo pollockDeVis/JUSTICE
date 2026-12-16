@@ -165,9 +165,13 @@ overwrite it. Rank 0 writes the seeds to `borg_seeds.json` in the run folder
 in v1.1.0. `Configuration.seed(0)` now seeds with 0; before, it ignored 0 and
 used the clock.
 
-Open: check in the Borg C source on the cluster how `borgms` and `borgmm` seed
-themselves, in particular whether `BORG_Algorithm_ms_run` reseeds after the
-Python call. If it does, the seed has to be set another way.
+The Borg C source settles the open question (below, "What the Borg C source
+says"): no MPI driver reseeds. Measured on 2026-12-16 with `libborgmm.so`
+built from that source (OpenMPI 4.1.6, 7 ranks, two islands, the first 20
+evaluations per island, `analysis/check_seeding.py`): with `"seed_plus_rank"`
+runs with seeds 42 and 42 start from the same populations, seed 43 from other
+ones, and the two islands from different ones. With `"none"` the seed changes
+nothing, and both islands start from the same population.
 
 ## Fix 6: epsilons from a pilot run (prepared, needs the pilot)
 
@@ -477,7 +481,7 @@ welfare (B5).
 | `joint --run --seed [--nfe] [--max-time-hours]` | `run_optimization_momadps` with `config.json` into `02_joint/seed_<s>`. Needs the `epsilons` stage; refuses a seed the game does not list. |
 
 | `reference --run` | Needs every seed's `joint`. Merges the final archives of all seeds: the last snapshot of each island and the archive the optimizer returned, with the columns `seed` and `source` added. `front.csv` = epsilon-nondominated at the run's epsilons (`eps_sort`, welfare maximized); `reference_set.csv` = the same with one tenth of the welfare epsilons and 0.001 for the fraction. `reference.json` has the sizes. |
-| `candidates --run` | The coarse filters of notebook section 1b (`pilot_epsilons`: welfare shares 0.05 to 1.00, fraction steps 0.02 to 0.40) on the front. Among the filters that leave exactly five policies, the smallest welfare share, then the smallest fraction step. `candidates.csv` = those five rows in front order: the five strategies of every region, action 0 to 4. If no filter leaves five: `filter_grid.csv` (the count per cell), `NEEDS_DECISION`, exit code 3. |
+| `candidates --run [--rows r0 r1 r2 r3 r4]` | The coarse filters of notebook section 1b (`pilot_epsilons`: welfare shares 0.05 to 1.00, fraction steps 0.02 to 0.40) on the front. Among the filters that leave exactly five policies, the smallest welfare share, then the smallest fraction step. `candidates.csv` = those five rows in front order: the five strategies of every region, action 0 to 4. If no filter leaves five: `filter_grid.csv` (the count per cell), `NEEDS_DECISION`, exit code 3. With `--rows`, the five named rows of `front.csv` (0-based, in the order given) instead of a filter, recorded in `filter.json` (`"by_hand": true`) and in the manifest; this settles a `NEEDS_DECISION`, after which the driver is resubmitted. To change a finished choice, delete `DONE.candidates` and every later stage first. |
 | `payoff --run --workers N` | `run_5pow5_payoff_table` on `candidates.csv` with `config.json` and N worker processes (always given: `cpu_count()` counts the whole node). The rows are then sorted by profile, each line kept as written, so the table and the numbering of the equilibria do not depend on the order in which the workers finished. |
 | `equilibria --run` | `pareto_nash_set` and `undominated_equilibria` on the payoff table. `pareto_nash.csv` numbers the equilibria 0, 1, ... in payoff-table order (column `payoff_row`: the row in the payoff table); the focal profiles and the single-agent runs refer to these rows. Writes `focal_profiles.json` and `indicators.json` (below), and simulates the focal profiles into `simulations/` with `simulate_nash_profiles_by_row_index` (the datasets of notebook section 3). |
 | `single --run --profile 0..2 --agent 0..4 --nfe [--max-time-hours]` | `run_single_agent_momadps` into `06_single/profile_<p>/agent_<k>`: region k free, the other four at their strategy of focal profile p (`policy_index` = its row in `pareto_nash.csv`, the policy bank `candidates.csv`), the first seed of the game. Epsilons: one fifth of region k's welfare epsilon in `config.json`, and 0.01 for the fraction. `--nfe` is per island and has no default. |
@@ -495,35 +499,70 @@ archive the optimizer returns) and `epsilon_progress.csv`.
 
 ### On the cluster
 
-`analysis/hpc/` holds four SLURM scripts. They are untested drafts until the
-smoke job has run: adjust the modules and the memory there. Their settings are
-variables at the top, and environment variables override them (`MOMA_REPO`,
-the code copy, default `/scratch/$USER/JUSTICE`; `MOMA_RUNS`, default
-`/scratch/$USER/moma_runs`; `MOMA_MODULES`, default `2025 openmpi`;
-`MOMA_MPIRUN`; the hours given to Borg). Create `logs/` in the folder you
-submit from first: SLURM needs it.
+`analysis/hpc/` holds the SLURM scripts and the scripts that set up a code copy
+on DelftBlue. Their settings are variables at the top, and environment
+variables override them (`MOMA_REPO`, the code copy, default
+`/scratch/$USER/JUSTICE`; `MOMA_RUNS`, default `/scratch/$USER/moma_runs`;
+`MOMA_MODULES`, default `2026 cpu openmpi`; `MOMA_MPIRUN`; the hours given to
+Borg). Every script loads the same module stack: the Python environment, the
+Borg libraries and the jobs must use one OpenMPI, since MPI libraries of
+different stacks are not compatible. If `module` is not defined in the job's
+shell, the scripts source `/etc/profile` first. Untested on DelftBlue so far:
+`mpi_test.sh` is the first job to run.
 
 | Script | Does |
 |---|---|
-| `smoke.sh [game]` | `prepilot` and a pilot in a fresh run folder `smoke_<game>_<job>`, with Borg's own limit (0.1 h) and the evaluation log; prints the exported Borg symbols and the number of evaluations in the time, then runs `epsilons`. |
+| `setup_remote.sh` | Run from a code copy on a login node (which has internet). uv (installed with `pip --user` if missing; cache and managed Python on scratch), `uv sync --frozen`, the Borg libraries with `build_borg.sh`, then `preflight.sh`. |
+| `build_borg.sh <src> <build> [<code>]` | Compiles `libborg.so` (gcc), `libborgms.so` and `libborgmm.so` (mpicc) from the MM-Borg source as its makefile does (-O3, -shared -fPIC, -lm) into a build folder, records compilers, modules and source SHA-256 in `build_info.txt`, rebuilds only when a source changed, fails if `libborgmm.so` lacks `ms_max_time` or `output_frequency`, and copies the libraries into the code copy. The source is licensed and never goes into the repository. |
+| `preflight.sh` | Checks on a login node, no job needed: Python 3.10 in `.venv`, imports, `libmpi.so`, the three libraries and the two symbols, the serial Borg direction test, every game file, a 3-policy prepilot of g0, and `sbatch --test-only` of every job script (wrong account, partition or memory line). Exits with the number of failed checks. |
+| `mpi_test.sh [game]` | 13 cores, about 20 minutes: `driver.sh` and then the 15 tasks of `single_agent_array.sh`, one after the other, on the game shrunk (the first 5 climate members, two islands, 200 evaluations per island, 100 for the single-agent runs) in `mpi_test_<game>_<job>`. If `candidates` needs a decision, it takes five rows spread over the front with `--rows` and resumes the driver. `SEEDING=1` adds the seeding check (three pilots, seeds 42, 42, 43). Ends with `MPI TEST PASSED` or `MPI TEST FAILED`. |
+| `smoke.sh [game]` | `prepilot` and a pilot in a fresh run folder `smoke_<game>_<job>`, with Borg's own limit (0.1 h) and the evaluation log; prints the exported Borg symbols and the number of evaluations in the time, then runs `epsilons`. The throughput measurement for the walltimes. |
 | `driver.sh <game>` | One node, 61 ranks: every stage of the game in order, `pilot` and `joint` under `mpirun`, the rest serially (`payoff` with 60 workers). `--requeue`; resubmitting resumes at the first unfinished stage. Stops at the first failure, and at `candidates` with exit code 3. Runs `reevaluate` only if the code copy has it. |
 | `single_agent_array.sh <game>` | The 15 single-agent runs as an array (`0-14%5`; task i: profile i // 5, region i % 5), submitted with `--dependency=afterok:<driver job>` and `--kill-on-invalid-dep=yes`. The task that finds all 15 runs done runs `verdict` and `bundle` (a `mkdir` lock makes it one task). |
 | `status.sh [game ...]` | `STATUS` of every game, flagged when a stage failed or needs a decision, then `squeue` and the jobs of the last three days. |
 
+The order on the cluster: a code copy per commit under
+`/scratch/$USER/code/JUSTICE-<sha>` with a `COMMIT` file (no `.git`; the
+manifest takes the commit from it), `setup_remote.sh` in it, `mpi_test.sh`,
+`smoke.sh`, then `driver.sh` and `single_agent_array.sh` per game. Jobs get
+the code copy through `MOMA_REPO`, so a new copy never changes the code under
+a running or requeued job. An interactive allocation serves for debugging:
+
+```
+srun --partition=compute-p2 --account=research-tpm-mas --ntasks=13 \
+    --cpus-per-task=1 --mem-per-cpu=3900M --time=01:00:00 --pty bash -il
+MOMA_MPIRUN="srun --overlap -n 13" bash analysis/hpc/mpi_test.sh
+```
+
+By hand, from a code copy:
+
 ```
 mkdir -p logs
+sbatch analysis/hpc/mpi_test.sh g0
 sbatch analysis/hpc/smoke.sh g0
 sbatch --job-name=moma_g0 analysis/hpc/driver.sh g0
 sbatch --dependency=afterok:<driver job id> --kill-on-invalid-dep=yes analysis/hpc/single_agent_array.sh g0
 analysis/hpc/status.sh
 ```
 
-The test `tests/test_hpc_scripts.py` runs `driver.sh` without SLURM, modules
-or `mpirun` (EpsNSGAII, two climate members): it stops at `candidates` with
-exit code 3, `status.sh` flags it, and a second submission skips the six
-finished stages. `tests/test_moma_single.py` runs one task of
-`single_agent_array.sh` the same way, with the other 14 runs already done: it
-runs its single-agent run, then the verdict and the bundle.
+Measured in the cloud workspace on 2026-12-16 (2 cores, OpenMPI 4.1.6, the
+libraries built by `build_borg.sh` from the MM-Borg source): `mpi_test.sh`
+with 7 ranks under `mpirun --oversubscribe`, 2 climate members, 60
+evaluations per island and 30 per single-agent island, `SEEDING=1`: every
+stage through `driver.sh` (prepilot to bundle, `reevaluate` on 1001 members
+included), the 15 tasks of `single_agent_array.sh`, the verdict and the
+seeding check, `MPI TEST PASSED` in 1,130 s, of which the payoff table took
+about 9 minutes (6 workers on 2 cores).
+
+`tests/test_hpc_scripts.py` checks that every script parses, is executable,
+passes shellcheck and loads the same module stack, that `build_borg.sh`
+refuses an incomplete source, and runs `driver.sh` without SLURM, modules or
+`mpirun` (EpsNSGAII, two climate members): it stops with exit code 3,
+`status.sh` flags it, and a second submission skips the finished stages.
+`tests/test_moma_single.py` runs one task of `single_agent_array.sh` the same
+way, with the other 14 runs already done: it runs its single-agent run, then
+the verdict and the bundle. `tests/test_check_seeding.py` tests the seeding
+check on synthetic evaluation logs.
 
 ### The members of the payoff table
 
@@ -613,8 +652,9 @@ arguments; their defaults keep the v1.1.0 behavior, and only `MSBorgMOEA` and
   default seed. The Python wrapper seeds only the library it loads at import
   (`Configuration.initialize`); `setBorgLibrary` then loads `libborgmm.so`,
   which nobody seeds. So in the v1.1.0 MM runs every rank started from the
-  same generator state, whatever the run seed. Not tested; the seeding check
-  on the cluster (three runs with the evaluation log) shows it.
+  same generator state, whatever the run seed. Measured (fix 5): without a
+  seed, both islands of a run start from the same population, and the run
+  seed changes nothing.
 
 Tests (`tests/test_moma_pipeline.py`): a serial dry run of `prepilot`,
 `pilot`, `epsilons` and `joint` (EpsNSGAII, two climate members) writes the

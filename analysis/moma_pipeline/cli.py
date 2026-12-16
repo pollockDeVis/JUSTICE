@@ -110,9 +110,24 @@ def parser() -> argparse.ArgumentParser:
         p, "evaluations per island (default: the game's nfe_per_island)"
     )
 
+    p = stages.add_parser(
+        "candidates",
+        help="the five candidates (exit 3 if no coarse filter leaves five)",
+    )
+    p.add_argument("--run", type=_path, required=True)
+    p.add_argument(
+        "--rows",
+        type=int,
+        nargs=5,
+        default=None,
+        metavar="ROW",
+        help="five rows of 02_reference/front.csv (0-based) to take instead of a "
+        "coarse filter, for example after NEEDS_DECISION; remove DONE.candidates "
+        "first to change a finished choice",
+    )
+
     for name, text in [
         ("reference", "merge the final archives: front and reference set"),
-        ("candidates", "the five candidates (exit 3 if no coarse filter leaves five)"),
         ("equilibria", "Pareto-Nash set, focal profiles, indicators I1 to I4"),
         ("convergence", "hypervolume curves (a stub for now)"),
         ("bundle", "tar the files under 5 MB of the run folder"),
@@ -204,9 +219,10 @@ def run(args: argparse.Namespace) -> int:
 
     if args.stage == "payoff":
         return post.payoff(args.run, args.workers, chunksize=args.chunksize)
+    if args.stage == "candidates":
+        return post.candidates(args.run, rows=args.rows)
     stages = {
         "reference": post.reference,
-        "candidates": post.candidates,
         "equilibria": post.equilibria,
         "convergence": post.convergence,
         "bundle": post.bundle,

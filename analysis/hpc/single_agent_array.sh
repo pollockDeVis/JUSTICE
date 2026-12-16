@@ -26,7 +26,7 @@
 REPO=${MOMA_REPO:-/scratch/$USER/JUSTICE}
 RUNS=${MOMA_RUNS:-/scratch/$USER/moma_runs}
 PY=${MOMA_PY:-$REPO/.venv/bin/python}
-MODULES=${MOMA_MODULES-"2025 openmpi"}
+MODULES=${MOMA_MODULES-"2026 cpu openmpi"}
 MPIRUN=${MOMA_MPIRUN-"mpirun -np ${SLURM_NTASKS:-61}"}
 SINGLE_NFE=${SINGLE_NFE:-50000}                     # evaluations per island
 SINGLE_HOURS=${SINGLE_HOURS:-3}                     # Borg's own limit, under --time
@@ -39,6 +39,9 @@ PROFILE=$(( TASK / 5 ))
 AGENT=$(( TASK % 5 ))
 
 if [ -n "$MODULES" ]; then
+    # module comes from the login shell; define it if this shell lacks it
+    # shellcheck source=/dev/null
+    type module >/dev/null 2>&1 || source /etc/profile >/dev/null 2>&1 || true
     for m in $MODULES; do module load "$m"; done
 fi
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1

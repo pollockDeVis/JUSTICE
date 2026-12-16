@@ -8,12 +8,17 @@ done. Budget: 100 lines.
 
 ## Left to build
 
-1. **HPC environment** (the user): uv on the cluster, MM-Borg compiled again.
+1. **HPC environment**: scripted (`analysis/hpc/setup_remote.sh`,
+   `build_borg.sh`, `preflight.sh`; from the Mac, `moma_hpc/hpc.sh deploy`),
+   tested against a stand-in cluster in the cloud workspace; to run on
+   DelftBlue (the user signs in).
 2. **Job setup** (step 5 of the handoff note): entry points, run folders,
    manifest, `DONE` markers, Borg `maxTime` and the snapshot interval are
    done (`analysis/moma_pipeline`, B2), and so are the SLURM scripts
    (`analysis/hpc/`, B4: driver with `--requeue` that skips finished stages,
    the single-agent array with a dependency). Left:
+   - `mpi_test.sh` on DelftBlue (13 cores, about 20 minutes): every stage of
+     g0, shrunk, through the production scripts;
    - the smoke job (`analysis/hpc/smoke.sh`): modules, memory, `mpirun` or
      `srun`, throughput; then the walltimes;
    - `nm -D libborgmm.so` on the cluster: the source exports
@@ -23,8 +28,10 @@ done. Budget: 100 lines.
    - the single-agent array without its test settings (10 minutes, 200
      evaluations); a smaller budget first, extended only while the corrected
      hypervolume still rises.
-3. **Seeding check** (fix 5): trial runs on the HPC with
-   `--log-evaluations` (user). The C source does not reseed in `ms_run`.
+3. **Seeding check** (fix 5): `analysis/check_seeding.py`, passed with
+   MM-Borg in the cloud workspace; on DelftBlue with
+   `mpi_test.sh` and `SEEDING=1` (user). The C source does not reseed in
+   `ms_run`.
 4. **Pilot** (fix 6): 5 islands, 10,000 to 20,000 evaluations per island, all
    fixes, a smaller welfare epsilon than 10 (user). Then
    `analysis/check_archive_direction.py` and `analysis/pilot_epsilons.py`;

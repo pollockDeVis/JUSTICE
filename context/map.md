@@ -38,7 +38,7 @@ restructuring is done.
 | `run_optimization.py` | Optimization runners for NU, MOMA joint and single-agent; MOMA runners take `run_dir` and the Borg settings (`maxTime`, snapshot interval, evaluation log) | `uv run python run_optimization.py` (edited by hand); MOMA through `analysis/moma_pipeline` | config -> `data/` archives | - | legacy, MOMA |
 | `analysis/hpc_run.py`, `analysis/hpc_slurm_scripts/` | Cluster entry point and SLURM scripts of the earlier runs (kept as they were) | `hpc_run.py <nfe> <swf> <seed> ...` | -> run folders | - | legacy |
 | `analysis/moma_pipeline/` | The MOMA rerun as one command per stage, one run folder per game (STATUS, manifest, DONE markers) | `python -m analysis.moma_pipeline <stage> --run <run>` | game file -> run folder | [MOMA options](../docs/moma_options.md#the-rerun-pipeline) | MOMA |
-| `analysis/hpc/` | SLURM scripts of the rerun: smoke job, one driver per game, the single-agent array, status | `sbatch analysis/hpc/driver.sh <game>` | -> run folder | [MOMA options](../docs/moma_options.md#on-the-cluster) | MOMA |
+| `analysis/hpc/` | The rerun on DelftBlue: setup of a code copy (uv, Borg build, preflight), MPI test, smoke job, one driver per game, the single-agent array, status | `sbatch analysis/hpc/driver.sh <game>`; from the Mac, `moma_hpc/hpc.sh` (outside git) | -> run folder | [MOMA options](../docs/moma_options.md#on-the-cluster) | MOMA |
 | `analysis/games/` | Game files: the MOMA config plus a `game` block and the game's options | - | - | [MOMA options](../docs/moma_options.md#game-files) | MOMA |
 | `analysis/*_config.json` | Run configs; `momadps_config.json` opts in to the MOMA fixes | - | - | [MOMA options](../docs/moma_options.md) | MOMA |
 | `rl/` | MOMARL (PPO, GNN); optional extra `rl` | `uv sync --extra rl` | - | [MOMARL](../docs/optimisation/momarl.md) | legacy |
@@ -52,7 +52,7 @@ restructuring is done.
 | `justice/util/output_data_processor.py` | Re-evaluation of optimal policies (NU on 1001 members, `run_momadps_policy`) | - | archives -> outputs | - | legacy, MOMA |
 | `justice/util/visualizer.py` | Figures (6,400 lines) | - | outputs -> figures | - | legacy |
 | `justice/util/` (rest) | Regret, feature importance, archive processing, RICE50 converter | - | - | - | legacy |
-| `analysis/check_archive_direction.py`, `check_moma_input_scaling.py`, `pilot_epsilons.py`, `check_decile_floor.py` | Checks for the MOMA rerun | `uv run python analysis/<script>.py` | archives, model runs -> report | [MOMA options](../docs/moma_options.md) | MOMA |
+| `analysis/check_archive_direction.py`, `check_moma_input_scaling.py`, `pilot_epsilons.py`, `check_decile_floor.py`, `check_seeding.py` | Checks for the MOMA rerun | `uv run python analysis/<script>.py` | archives, model runs -> report | [MOMA options](../docs/moma_options.md) | MOMA |
 | `NU_reproduction.ipynb`, `MOMA_reproduction.ipynb` | Paper figures and tables | Jupyter | run outputs -> figures | - | legacy |
 
 ## Tests and tooling
