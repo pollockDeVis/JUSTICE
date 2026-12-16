@@ -842,9 +842,15 @@ class JUSTICE:
         )
         return self.data
 
-    def reset(self):
+    def reset(self, initial_state=False):
         """
         Reset the model to the initial state by setting the data dictionary to zero.
+
+        initial_state: passed to the climate module's reset. False (default,
+        v1.1.0) restores FaIR's carbon-cycle state from a stored file, which
+        differs slightly from the state of a new model; True restores the state the
+        model had when it was built, so a run after the reset equals the first run
+        of a new model (MOMA option model_reset).
         """
 
         self.data = {
@@ -956,14 +962,14 @@ class JUSTICE:
             "welfare": np.zeros((1,)),
         }
 
-        self.climate.reset()
+        self.climate.reset(initial_state=initial_state)
         self.economy.reset()
         self.emissions.reset()
         self.damage_function.reset()
 
     # Added for EMA Workbench Support
-    def reset_model(self):
-        self.reset()
+    def reset_model(self, initial_state=False):
+        self.reset(initial_state=initial_state)
 
     @classmethod
     def hard_reset(cls):

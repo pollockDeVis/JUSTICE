@@ -24,6 +24,7 @@ The background of each fix is in the MOMA paper notes
 | `rbf_parameter_layout` | `"legacy"` | `"named"` | 2 |
 | `regional_utility` | `"linear"` | `"isoelastic"` | 4 |
 | `borg_seed_mode` | `"none"` | `"seed_plus_rank"` | 5 |
+| `model_reset` | `"legacy"` | `"initial_state"` | 9 |
 
 The experiments of the rerun (the games G1 to G3) add options that vary
 between the game files (`analysis/games/`), described under
@@ -244,6 +245,48 @@ the curves are comparable.
 Tests: improving a solution never lowers the hypervolume, with either
 normalization; raising every welfare by 0.5 raises it (and lowered it without
 the flip); all-minimized problems reproduce the v1.1.0 computation exactly.
+
+## Fix 9: the model after a reset starts from the state of a new model
+
+Every MOMA site keeps one JUSTICE model and resets it before each evaluation.
+In v1.1.0 (`"legacy"`), `JUSTICE.reset()` reloads FaIR's gas partitions, the
+state of the carbon cycle at the start year, from
+`data/input/fair/gas_partitions_array_default.npy`, and sets the CO2
+emissions from the start year on to 0. The stored partitions differ from the
+ones the model computes when it is built, by about 1e-8 relative in 54 of
+their 512 values (two climate members). So the first evaluation of a new
+model differed from all later ones: the global temperature from 2017 on, and
+the welfare of a random policy by about 5e-7 relative. Every worker's first
+evaluation, and every `run_momadps_policy` (which builds a new model),
+differed from the evaluations after a reset; for the same policy on all 1001
+members, `run_momadps_policy` and the simulator gave the same fraction and
+welfare 3e-7 apart (measured Dec 16, 2026).
+
+`CoupledFAIR` now keeps the gas partitions and the CO2 and CO2 FFI emissions
+and cumulative emissions from the start year on, as they are when the model
+is built. With `"initial_state"`, the MOMA sites call
+`JUSTICE.reset(initial_state=True)`, which puts them back, so every evaluation
+equals the first evaluation of a new model, bit for bit. The default and the
+NU wrapper keep the v1.1.0 reset, so the NU outputs do not change
+(`tests/regression`).
+
+Tests (`tests/test_model_reset.py`): after a run and a reset the climate state
+equals the stored one; the default reset still loads the file; with
+`"initial_state"` an evaluation after another policy equals the first one in
+the objectives and in every model output, at the joint and the single-agent
+wrapper; the payoff-table worker and the simulator give the objectives of the
+joint wrapper on a new model for the same policy; with `"legacy"` they still
+differ. The re-evaluation test now finds `run_momadps_policy` and the
+simulator equal on all 1001 members.
+
+Checked on Dec 16, 2026 against `justice-v2`: without an options block the
+objectives of the five sites are bit-identical. With the rerun options, the
+evaluations on a new model (the two wrappers, `run_momadps_policy`) are
+unchanged, and the payoff-table worker and the simulator, which reset before
+every profile, changed: they now give the new-model values.
+
+`g0.json` opts in with `momadps_config.json`; `g1.json` and `g1m.json` are left
+as they were, since `g1s.json` and `g1d.json` replace them.
 
 ## Experiment options
 
@@ -489,10 +532,8 @@ runs its single-agent run, then the verdict and the bundle.
 or `None` for all 1001. The `reevaluate --payoff` stage passes `None`.
 
 A uniform profile is a candidate's joint policy, so `reevaluate` and
-`run_momadps_policy` evaluate the same policy on all members: the test finds
-the same fraction, and welfare that agrees to about 1e-6 only, because
-`run_momadps_policy` runs a freshly built model and the simulator a model
-after `reset()`, and the two states differ (`context/known_issues.md`).
+`run_momadps_policy` evaluate the same policy on all members; with fix 9 the
+test finds the same objectives, bit for bit.
 
 ### Focal profiles and indicators
 

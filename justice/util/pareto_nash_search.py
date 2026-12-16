@@ -316,7 +316,7 @@ def _simulate_profile(
     temperature_year_index = _G["temperature_year_index"]
 
     # --- reset model state (key change) ---
-    model.reset()
+    _G["moma_options"].reset_model(model)
 
     # --- build RBFs for this profile (small overhead; could be further cached if needed) ---
     macro_rbfs: List[RBF] = []

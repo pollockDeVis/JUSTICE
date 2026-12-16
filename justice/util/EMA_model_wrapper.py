@@ -278,7 +278,7 @@ def model_wrapper_momadps(**kwargs):
             climate_ensembles=climate_ensemble_members,
         )
     else:
-        model_wrapper_momadps.justice_instance.reset_model()
+        moma_options.reset_model(model_wrapper_momadps.justice_instance)
 
     model = model_wrapper_momadps.justice_instance
     no_of_ensembles = model.__getattribute__("no_of_ensembles")
@@ -523,7 +523,7 @@ def model_wrapper_momadps_single_agent(**kwargs):
             climate_ensembles=climate_ensemble_members,
         )
     else:
-        model_wrapper_momadps_single_agent.justice_instance.reset_model()
+        moma_options.reset_model(model_wrapper_momadps_single_agent.justice_instance)
 
     model = model_wrapper_momadps_single_agent.justice_instance
     no_of_ensembles = model.no_of_ensembles

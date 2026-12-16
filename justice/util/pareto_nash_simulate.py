@@ -237,7 +237,7 @@ class NashProfileSimulator:
         if any(a < 0 or a >= self.n_actions for a in actions):
             raise ValueError(f"Action out of range [0,{self.n_actions-1}]: {actions}")
 
-        self.model.reset()
+        self.moma_options.reset_model(self.model)
         self.regional_ecr.fill(0.0)
         self.constrained_ecr.fill(0.0)
         self.macro_ecr.fill(0.0)

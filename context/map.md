@@ -16,7 +16,7 @@ restructuring is done.
 | `justice/economy/neoclassical.py` | Neoclassical growth: output, capital, consumption | - | GDP, population, savings | [economy](../docs/model/economy.md) | core |
 | `justice/emissions/emission.py` | Regional emissions | - | output, control rate | [emissions](../docs/model/emissions.md) | core |
 | `justice/abatement/abatement_enerdata.py` | Abatement cost | - | control rate | [abatement](../docs/model/abatement.md) | core |
-| `justice/climate/` | FaIR 2.1.3 coupling, temperature downscaling | - | emissions -> temperature | [climate](../docs/model/climate.md) | core |
+| `justice/climate/` | FaIR 2.1.3 coupling, temperature downscaling; reset to the stored or to the initial state (fix 9) | - | emissions -> temperature | [climate](../docs/model/climate.md) | core |
 | `justice/damage/kalkuhl.py` | Kalkuhl-Wenz damages | - | temperature -> damages | [damages](../docs/model/damages.md) | core |
 | `justice/welfare/social_welfare_function.py` | Welfare; regional welfare with linear or isoelastic utility and an optional time preference rate per region | - | consumption per capita -> welfare | [welfare](../docs/model/welfare.md) | core, MOMA |
 | `justice/welfare/decile_welfare.py` | Consumption by income decile within regions after a run (RICE50x shares), floor, EDE per macro region | - | model outputs -> decile consumption | [MOMA options](../docs/moma_options.md#inequality-within-regions-over-income-deciles-regional_inequality_aversion) | core, MOMA |

@@ -60,6 +60,9 @@ def test_game_files_are_the_moma_config_plus_the_game(name, seeds, rates):
     assert game == {"name": name, "seeds": seeds, "islands": 5,
                     "nfe_per_island": 200000, "pilot_nfe_per_island": 20000}
     assert config["moma_options"].pop("regional_time_preference", None) == rates
+    if name != "g0":
+        # g1 and g1m are frozen until g1s and g1d replace them: they predate fix 9
+        base["moma_options"].pop("model_reset")
     assert config == base  # every other key unchanged
 
 

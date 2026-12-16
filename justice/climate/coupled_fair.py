@@ -354,7 +354,21 @@ class CoupledFAIR(FAIR):
                 self.end_year_justice
             )
 
+        self._store_initial_state()
         return self.number_of_ensembles
+
+    def _store_initial_state(self):
+        """Keep the state at the start of JUSTICE that a run changes and reset
+        restores: the gas partitions (the carbon-cycle state, updated in place
+        every step) and the CO2 and CO2 FFI emissions and cumulative emissions
+        from the start year on. reset(initial_state=True) puts them back."""
+        co2 = [self.co2_ffi_idx, self.co2_idx]
+        start = self.justice_start_index
+        self._initial_gas_partitions = np.array(self.gas_partitions_array, copy=True)
+        self._initial_co2_emissions = self.emissions_array[start:, 0, :, co2].copy()
+        self._initial_co2_cumulative_emissions = self.cumulative_emissions_array[
+            start + 1 :, 0, :, co2
+        ].copy()
 
     def get_justice_initial_temperature(self):
         """
@@ -1476,10 +1490,31 @@ class CoupledFAIR(FAIR):
             self.airborne_emissions_array,
         )
 
-    def reset(self):
+    def reset(self, initial_state=False):
         """
         Resets fair model to initial state, with historical data and starting with justice_start_index.
+
+        initial_state False (default, v1.1.0): the gas partitions are loaded from
+        data/input/fair/gas_partitions_array_default.npy, and the CO2 emissions from
+        the start year on are set to 0. The file differs from the state the model
+        computes when it is built (by about 1e-8 relative), so a run after this reset
+        differs slightly from the first run of a new model.
+        initial_state True: the state the model had when it was built is restored,
+        so every run after a reset equals the first run of a new model.
         """
+        if initial_state:
+            self.concentration_array[self.justice_start_index + 1 :, ...] = np.nan
+            self.purge_emissions(self.justice_fair_scenarios)
+            co2 = [self.co2_ffi_idx, self.co2_idx]
+            start = self.justice_start_index
+            self.gas_partitions_array = np.array(
+                self._initial_gas_partitions, copy=True
+            )
+            self.emissions_array[start:, 0, :, co2] = self._initial_co2_emissions
+            self.cumulative_emissions_array[start + 1 :, 0, :, co2] = (
+                self._initial_co2_cumulative_emissions
+            )
+            return
 
         if self.ensemble_indices is None:
             # Load gas_partitions_array

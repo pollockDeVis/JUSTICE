@@ -27,6 +27,7 @@ OPTED_IN = {
     "rbf_parameter_layout": "named",
     "regional_utility": "isoelastic",
     "borg_seed_mode": "seed_plus_rank",
+    "model_reset": "initial_state",
 }
 
 
@@ -36,6 +37,7 @@ def test_defaults_are_the_v110_behavior():
     assert V110.rbf_parameter_layout == RbfParameterLayout.LEGACY.value
     assert V110.regional_utility == RegionalUtility.LINEAR.value
     assert V110.borg_seed_mode == "none"
+    assert V110.model_reset == "legacy"
 
 
 def test_a_config_without_options_runs_as_v110():

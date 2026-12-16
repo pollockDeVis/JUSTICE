@@ -149,9 +149,8 @@ def test_reevaluate_simulates_the_focal_profiles_with_all_members(reevaluated):
 
 def test_a_focal_profile_matches_run_momadps_policy(reevaluated):
     """A uniform profile is the candidate's joint policy, which run_momadps_policy
-    already evaluates on all members. The welfare agrees only to about 1e-6:
-    run_momadps_policy runs a freshly built model, the simulator one after
-    model.reset(), and the two states differ (context/known_issues.md)."""
+    already evaluates on all members, on a new model. The simulator resets its model
+    to the initial state (fix 9), so the objectives agree bit for bit."""
     from justice.util.output_data_processor import run_momadps_policy
 
     run, _ = reevaluated
@@ -163,7 +162,7 @@ def test_a_focal_profile_matches_run_momadps_policy(reevaluated):
         config_path=str(run.config_path), mapping_base_path="data/input")
     g.reset_models()
     assert profile["fraction_1001"] == objectives[-1]
-    np.testing.assert_allclose(profile["welfare_1001"], objectives[:-1], rtol=1e-5)
+    np.testing.assert_array_equal(profile["welfare_1001"], objectives[:-1])
 
 
 def test_reevaluate_skips_when_done(reevaluated):

@@ -121,6 +121,18 @@ class BorgSeedMode(str, Enum):
     SEED_PLUS_RANK = "seed_plus_rank"
 
 
+class ModelReset(str, Enum):
+    """How the MOMA sites reset the JUSTICE model before each evaluation."""
+
+    # v1.1.0: FaIR's carbon-cycle state is reloaded from a stored file, which
+    # differs slightly from the state of a new model, so the first evaluation of a
+    # new model differs from the later ones.
+    LEGACY = "legacy"
+    # The state the model had when it was built is restored: every evaluation
+    # equals the first evaluation of a new model.
+    INITIAL_STATE = "initial_state"
+
+
 class RbfParameterLayout(str, Enum):
     """How an agent's policy vector (centers, radii, weights in blocks) sets its RBF."""
 
@@ -147,6 +159,9 @@ class MomaOptions:
     regional_utility: str = RegionalUtility.LINEAR.value
     # Fix 5: Borg seeding ("none": v1.1.0, "seed_plus_rank": run seed + MPI rank)
     borg_seed_mode: str = BorgSeedMode.NONE.value
+    # Fix 9: model reset before each evaluation ("legacy": v1.1.0, the climate
+    # state from a file; "initial_state": the state of the model when it was built)
+    model_reset: str = ModelReset.LEGACY.value
     # B1: pure rate of time preference per macro region, keyed by name (None: v1.1.0,
     # every region discounted with the welfare function's rate, 0.015)
     regional_time_preference: Optional[Mapping[str, float]] = None
@@ -168,6 +183,7 @@ class MomaOptions:
         RbfParameterLayout(self.rbf_parameter_layout)
         RegionalUtility(self.regional_utility)
         BorgSeedMode(self.borg_seed_mode)
+        ModelReset(self.model_reset)
         object.__setattr__(
             self,
             "regional_time_preference",
@@ -370,6 +386,12 @@ class MomaOptions:
             "regional_inequality_aversion",
             self.regional_inequality_aversion,
             macro_region_names,
+        )
+
+    def reset_model(self, model) -> None:
+        """Reset the JUSTICE model before an evaluation, as model_reset says."""
+        model.reset(
+            initial_state=ModelReset(self.model_reset) is ModelReset.INITIAL_STATE
         )
 
     def borg_seed(self, run_seed) -> Optional[int]:

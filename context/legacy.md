@@ -35,7 +35,8 @@ All in [docs/moma_options.md](../docs/moma_options.md); dated 2026-12-16.
 
 - Opt-in through `MomaOptions` (default `v1.1.0`): start-year clip and growth
   cap (fix 1), RBF levers used as named (fix 2), isoelastic regional utility
-  (fix 4), Borg seed plus MPI rank (fix 5). Fix 3 changes only
+  (fix 4), Borg seed plus MPI rank (fix 5), reset to the state of a new model
+  (fix 9). Fix 3 changes only
   `analysis/momadps_config.json`.
 - Not opt-in, unchanged for minimize-only problems such as NU: Borg gets
   maximized objectives negated (`ae639dd`); the hypervolume flips maximized
@@ -47,6 +48,11 @@ All in [docs/moma_options.md](../docs/moma_options.md); dated 2026-12-16.
   objective +1.1e-6 relative); it is now the opt-in growth mode `capped`.
 
 ## Legacy statements found wrong
+
+- 2026-12-16: `JUSTICE.reset()` says it resets the model to its initial state;
+  it reloads a stored FaIR state that differs from the one a new model
+  computes, so the first evaluation of a new model differs from the later ones
+  (fix 9).
 
 - 2026-12-16: fix 5 said the `v1.1.0` parallel Borg runs were "not
   reproducible" because Borg seeded itself; the C source never seeds

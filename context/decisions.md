@@ -76,6 +76,9 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   experiments are launched by Saturday 19 December 2026, the last day before
   the Christmas break (user).
 
+- 2026-12-16: fix 9 before the launch: the MOMA sites reset the model to the
+  state of a new model (`model_reset = "initial_state"`), opt-in, so NU keeps
+  the v1.1.0 reset (user asked for the fix before DelftBlue).
 - 2026-12-16: the MOMA convergence plots use the corrected hypervolume, fix 8
   (user).
 - 2026-12-16: training on 50 climate members and re-evaluating the chosen
