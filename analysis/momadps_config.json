@@ -16,10 +16,10 @@
 
     "min_temperature": 0.5,
     "max_temperature": 5.0,
-    "min_temperature_change": -0.5,
-    "max_temperature_change": 2.0,
-    "consumption_min": 20.0,
-    "consumption_max": 3500.0,
+    "min_temperature_change": -0.05,
+    "max_temperature_change": 0.25,
+    "consumption_min": 0.0,
+    "consumption_max": 250.0,
 
     "climate_ensemble_members" : [
                 694,

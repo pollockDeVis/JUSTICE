@@ -66,3 +66,33 @@ With `"named"`, the sites call the new `RBF.set_parameters(centers, radii,
 weights)`, which uses each lever as named. `set_decision_vars` and the NU
 wrapper are unchanged. Archives from runs before this fix must be evaluated
 with `"legacy"`, or their policies change meaning.
+
+## Fix 3: scaling of the policy inputs
+
+Not an option but config values. The MOMA policies observe the global
+temperature, its five-year change and the macro-region consumption per capita
+(thousand USD per person), each min-max scaled with bounds from the config and
+clipped to [0, 1]. The rerun config changes two of the three bounds:
+
+| Input | v1.1.0 bounds | Rerun bounds |
+|---|---|---|
+| Temperature (°C) | 0.5 to 5.0 | 0.5 to 5.0 (unchanged) |
+| Five-year temperature change (°C) | -0.5 to 2.0 | -0.05 to 0.25 |
+| Macro consumption per capita (thousand USD) | 20 to 3500 | 0 to 250 |
+
+`analysis/check_moma_input_scaling.py` runs the MOMA wrapper with a
+no-mitigation policy (rate held at 1%) and a fast-mitigation policy (4% in 2025,
+then 4% more each year), SSP245, the 50 climate members of the config.
+Measured on Dec 16, 2026 (both policies pooled):
+
+| Input | Raw range | Covered with v1.1.0 bounds | Covered with rerun bounds |
+|---|---|---|---|
+| Temperature | 0.66 to 11.95 °C | 96% | 96% (16% of values at 1) |
+| Temperature change | -0.039 to 0.32 °C | 14% | 96% (0.3% at 1) |
+| Consumption per capita | 4.1 to 209.5 | 5% (13.5% at 0) | 82% |
+
+With the v1.1.0 bounds the consumption input stayed below 0.06, so the
+policies responded almost only to the temperature (known issue 1). The
+temperature clips at 1 only in the no-mitigation run, from 2094 in one SOW and
+almost only after 2100. The temperature change passes 0.25 °C from 2040 in a few
+no-mitigation SOWs.
