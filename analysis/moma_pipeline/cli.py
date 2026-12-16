@@ -144,6 +144,22 @@ def parser() -> argparse.ArgumentParser:
     p = stages.add_parser("verdict", help="deviation test of the focal profiles")
     p.add_argument("--run", type=_path, required=True)
 
+    p = stages.add_parser(
+        "reevaluate", help="focal profiles on all 1001 members (and the payoff table)"
+    )
+    p.add_argument("--run", type=_path, required=True)
+    p.add_argument(
+        "--workers",
+        type=int,
+        default=30,
+        help="processes for --payoff, about 6 GB each (default 30)",
+    )
+    p.add_argument(
+        "--payoff",
+        action="store_true",
+        help="also the payoff table on all members and its Pareto-Nash set (X3)",
+    )
+
     p = stages.add_parser("payoff", help="payoff table of the 5^5 profiles")
     p.add_argument("--run", type=_path, required=True)
     p.add_argument(
@@ -181,6 +197,10 @@ def run(args: argparse.Namespace) -> int:
         return sa.single(args.run, args.profile, args.agent, args.nfe, _settings(args))
     if args.stage == "verdict":
         return sa.verdict(args.run)
+    if args.stage == "reevaluate":
+        from analysis.moma_pipeline import reevaluate as re
+
+        return re.reevaluate(args.run, args.workers, payoff=args.payoff)
 
     if args.stage == "payoff":
         return post.payoff(args.run, args.workers, chunksize=args.chunksize)

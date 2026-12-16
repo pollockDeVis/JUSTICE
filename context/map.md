@@ -47,7 +47,7 @@ restructuring is done.
 
 | Component | Job | Command | Inputs, outputs | Docs | Status |
 | --- | --- | --- | --- | --- | --- |
-| `justice/util/pareto_nash_search.py` | MOMA payoff table of 5^5 profiles, Pareto-Nash set | `main()` | policy bank -> payoffs | - | legacy, MOMA |
+| `justice/util/pareto_nash_search.py` | MOMA payoff table of 5^5 profiles (members from the config, or overridden), Pareto-Nash set | `main()` | policy bank -> payoffs | - | legacy, MOMA |
 | `justice/util/pareto_nash_simulate.py` | Simulates Nash profiles | - | profiles -> datasets | - | legacy, MOMA |
 | `justice/util/output_data_processor.py` | Re-evaluation of optimal policies (NU on 1001 members, `run_momadps_policy`) | - | archives -> outputs | - | legacy, MOMA |
 | `justice/util/visualizer.py` | Figures (6,400 lines) | - | outputs -> figures | - | legacy |

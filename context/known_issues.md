@@ -20,6 +20,15 @@ Remove an entry when it is fixed. Budget: 100 lines.
   with the `v1.1.0` code; deap 1.4.1 to 1.4.3 is not the cause. NU stays as it
   is (user, 2026-12-16; [legacy.md](legacy.md)).
 
+- After `JUSTICE.reset()` (or `reset_model()`) the model does not start from
+  the state of a freshly built one: the global temperature differs from 2017,
+  and the MOMA welfare of a random policy by about 5e-7 relative (two climate
+  members, 2026-12-16). So the first evaluation on a new model (every worker's
+  first, and every `run_momadps_policy`) differs slightly from the later ones.
+  Not investigated; the FaIR state after `CoupledFAIR.reset` is the suspect.
+  NU is checked bit for bit as it is, so a fix needs care (B7,
+  [docs](../docs/moma_options.md#the-members-of-the-payoff-table)).
+
 ## Code quality
 
 - 196 ruff findings and 33 basedpyright errors in the core model, listed in

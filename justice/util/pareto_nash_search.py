@@ -146,10 +146,20 @@ def build_policy_bank_from_5row_csv(
 
 _G: Dict[str, Any] = {}
 
+# climate_ensemble_members of _init_worker and run_5pow5_payoff_table: take the
+# members from the config (the default, as before).
+FROM_CONFIG = "from_config"
+
 
 def _init_worker(
-    policy_bank: np.ndarray, config: Dict, scenario: int, mapping_base_path: str
+    policy_bank: np.ndarray,
+    config: Dict,
+    scenario: int,
+    mapping_base_path: str,
+    climate_ensemble_members: Any = FROM_CONFIG,
 ):
+    """Build the model of a worker. climate_ensemble_members overrides the config's
+    members: a list of members, or None for all of them (1001)."""
     # prevent BLAS oversubscription inside each process
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("MKL_NUM_THREADS", "1")
@@ -171,6 +181,11 @@ def _init_worker(
     temperature_year_of_interest = config["temperature_year_of_interest"]
     stochastic_run = config["stochastic_run"]
     climate_members = config.get("climate_ensemble_members")
+    if not (
+        isinstance(climate_ensemble_members, str)
+        and climate_ensemble_members == FROM_CONFIG
+    ):
+        climate_members = climate_ensemble_members
 
     min_temperature = config["min_temperature"]
     max_temperature = config["max_temperature"]
@@ -442,7 +457,10 @@ def run_5pow5_payoff_table(
     mapping_base_path: str = "data/input",
     n_workers: Optional[int] = None,
     chunksize: int = 8,
+    climate_ensemble_members: Any = FROM_CONFIG,
 ) -> None:
+    """The payoffs of all 5^5 profiles. climate_ensemble_members overrides the
+    config's members (a list, or None for all 1001), as in _init_worker."""
     policy_bank, config = build_policy_bank_from_5row_csv(
         policy_csv_path, config_path, n_agents=5
     )
@@ -484,7 +502,13 @@ def run_5pow5_payoff_table(
         with ctx.Pool(
             processes=n_workers,
             initializer=_init_worker,
-            initargs=(policy_bank, config, scenario, mapping_base_path),
+            initargs=(
+                policy_bank,
+                config,
+                scenario,
+                mapping_base_path,
+                climate_ensemble_members,
+            ),
         ) as pool:
             for actions, welfare_vec, frac in pool.imap_unordered(
                 _simulate_profile, profiles, chunksize=chunksize

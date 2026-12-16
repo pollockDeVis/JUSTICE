@@ -30,6 +30,7 @@ PILOT_HOURS=${PILOT_HOURS:-1}                       # Borg's own limit for the p
 JOINT_HOURS=${JOINT_HOURS:-8}                       # and for each joint seed
 WORKERS=${WORKERS:-$(( ${SLURM_NTASKS:-61} - 1 ))}  # payoff table processes
 REEVAL_WORKERS=${REEVAL_WORKERS:-30}                # about 6 GB each (1001 members)
+REEVAL_PAYOFF=${REEVAL_PAYOFF:-1}                   # 1: also the payoff table on 1001 (X3)
 OPT_ARGS=${MOMA_OPT_ARGS:-}                         # extra pilot/joint arguments
 
 GAME=${1:?usage: driver.sh <game>, for example g0}
@@ -61,7 +62,9 @@ stage candidates --run "$RUN"       # exit 3 (NEEDS_DECISION) stops the job here
 stage payoff --run "$RUN" --workers "$WORKERS"
 stage equilibria --run "$RUN"
 if stage reevaluate --help >/dev/null 2>&1; then  # B7, once the code copy has it
-    stage reevaluate --run "$RUN" --workers "$REEVAL_WORKERS"
+    PAYOFF_ARG=""
+    [ "$REEVAL_PAYOFF" = 1 ] && PAYOFF_ARG="--payoff"
+    stage reevaluate --run "$RUN" --workers "$REEVAL_WORKERS" $PAYOFF_ARG
 fi
 stage convergence --run "$RUN"
 stage bundle --run "$RUN"

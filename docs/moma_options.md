@@ -439,6 +439,7 @@ welfare (B5).
 | `equilibria --run` | `pareto_nash_set` and `undominated_equilibria` on the payoff table. `pareto_nash.csv` numbers the equilibria 0, 1, ... in payoff-table order (column `payoff_row`: the row in the payoff table); the focal profiles and the single-agent runs refer to these rows. Writes `focal_profiles.json` and `indicators.json` (below), and simulates the focal profiles into `simulations/` with `simulate_nash_profiles_by_row_index` (the datasets of notebook section 3). |
 | `single --run --profile 0..2 --agent 0..4 --nfe [--max-time-hours]` | `run_single_agent_momadps` into `06_single/profile_<p>/agent_<k>`: region k free, the other four at their strategy of focal profile p (`policy_index` = its row in `pareto_nash.csv`, the policy bank `candidates.csv`), the first seed of the game. Epsilons: one fifth of region k's welfare epsilon in `config.json`, and 0.01 for the fraction. `--nfe` is per island and has no default. |
 | `verdict --run` | Needs all 15 single-agent runs. Per focal profile and region, with (w\*, f\*) the region's payoff at the profile and e_w, e_f the joint run's epsilons for its welfare and the fraction, on every point of the run's final archives (island snapshots and the optimizer's archive): FAIL if a point has w >= w\* and f <= f\* and w > w\* + e_w or f < f\* - e_f; PASS if not FAIL and a point lies within e_w and e_f of (w\*, f\*); INCONCLUSIVE otherwise. Also the highest-welfare point: its welfare gain over w\* (absolute and in % of \|w\*\|) and its change in the fraction. Writes `06_single/verdicts.json` with the counts per profile. |
+| `reevaluate --run [--workers 30] [--payoff]` | The focal profiles simulated with all 1001 climate members (`simulate_nash_profiles_by_row_index` with `config_all_members.json`, the config without its members), datasets in `05_reeval/simulations/` as notebook section 3 expects, and `focal_objectives.json` with the objectives on 50 and on 1001 members. With `--payoff` (a second marker, `DONE.payoff`): the payoff table on all members (`payoff_table_1001.csv`, `--workers` processes of about 6 GB each), its Pareto-Nash set (`pareto_nash_1001.csv`), and in `x3.json` how many undominated equilibria of the 50-member game are still equilibria, and still undominated, on all members (check X3). `driver.sh` passes `--payoff` unless `REEVAL_PAYOFF=0`. |
 | `convergence --run` | A stub this week: writes only `DONE`; the hypervolume curves come in January. Deletes nothing. |
 | `bundle --run` | Tars every file under 5 MB of the run folder into `results_<game>.tar.gz`. Always rebuilt, since the single-agent runs add files after the driver. |
 
@@ -480,6 +481,18 @@ exit code 3, `status.sh` flags it, and a second submission skips the six
 finished stages. `tests/test_moma_single.py` runs one task of
 `single_agent_array.sh` the same way, with the other 14 runs already done: it
 runs its single-agent run, then the verdict and the bundle.
+
+### The members of the payoff table
+
+`run_5pow5_payoff_table` and `pareto_nash_search._init_worker` take
+`climate_ensemble_members`: by default the config's members, as before; a list,
+or `None` for all 1001. The `reevaluate --payoff` stage passes `None`.
+
+A uniform profile is a candidate's joint policy, so `reevaluate` and
+`run_momadps_policy` evaluate the same policy on all members: the test finds
+the same fraction, and welfare that agrees to about 1e-6 only, because
+`run_momadps_policy` runs a freshly built model and the simulator a model
+after `reset()`, and the two states differ (`context/known_issues.md`).
 
 ### Focal profiles and indicators
 
