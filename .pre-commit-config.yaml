@@ -51,11 +51,11 @@ repos:
         args: ['--unsafe']
       - id: check-toml
       - id: check-json
-      # The whitespace fixers cover the core model, the tests, the docs and the
-      # top-level config files for now (core first; the rest joins when it is
-      # restructured), and leave data and notebooks alone.
+      # The whitespace fixers cover the core model, the tests, the docs, context/,
+      # .claude/ and the top-level config files for now (core first; the rest joins
+      # when it is restructured), and leave data and notebooks alone.
       - id: end-of-file-fixer
-        files: &tidy '^(justice/(__init__\.py|model\.py|(abatement|climate|damage|economy|emissions|objectives|welfare)/)|tests/|docs/|\.github/|[^/]+\.(toml|ya?ml|md)$)'
+        files: &tidy '^(justice/(__init__\.py|model\.py|(abatement|climate|damage|economy|emissions|objectives|welfare)/)|tests/|docs/|context/|\.claude/|\.github/|[^/]+\.(toml|ya?ml|md)$)'
         exclude: &data '(^data/|\.(ipynb|csv|json|npy|npz|h5|hdf5|xlsx|gdx|svg|tar\.gz|zip)$)'
       - id: trailing-whitespace
         args: ['--markdown-linebreak-ext=md']

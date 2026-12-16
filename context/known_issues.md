@@ -1,0 +1,45 @@
+# Known issues
+
+What is broken or missing, one line each with a link to the write-up.
+Remove an entry when it is fixed. Budget: 100 lines.
+
+## MOMA and other papers
+
+- The npj analysis declared two objectives as maximized, so its Borg runs
+  (direction) and its convergence figure (hypervolume) may be affected. Any
+  other `MSBorgMOEA` or `MMBorgMOEA` run with a maximized objective too.
+  Not checked (MOMA notes, `known_issues_momadps.md`, items 5 and 7).
+- Whether `borgms` and `borgmm` reseed themselves in `ms_run` is not checked;
+  needs the Borg C source on the cluster (fix 5,
+  [docs](../docs/moma_options.md)).
+- The default hypervolume normalization (scaler fitted on the reference set)
+  leaves most MOMA island solutions outside the box; pass
+  `normalization_bounds` (fix 8, [docs](../docs/moma_options.md)).
+- The stored NU hypervolume file differs by 0.01 to 0.02 from a recomputation
+  with the `v1.1.0` code; deap 1.4.1 to 1.4.3 is not the cause. NU stays as it
+  is (user, 2026-12-16; [legacy.md](legacy.md)).
+
+## Code quality
+
+- 196 ruff findings and 33 basedpyright errors in the core model, listed in
+  `pyproject.toml` and `.basedpyright/baseline.json` ([roadmap.md](roadmap.md)).
+- The utilities, the visualizer, the solvers, RL and the scripts are not yet
+  linted or type-checked (core model first).
+- The run scripts are edited by hand between runs (`run_optimization.py`,
+  `analysis/hpc_run.py`), and the SLURM scripts still hold test settings
+  ([features/moma_rerun.md](features/moma_rerun.md)).
+- Data files are in git (`data/input`, 77 MB; some test arrays through LFS);
+  there is no hook against new ones yet.
+
+## Environment
+
+- `tests/test_justice.py` and the re-evaluation case of the NU regression test
+  each peak at about 6 GB; with 7 GB, run the suite one test file per process.
+- Cowork's Linux VM on the Mac has no git-lfs, so git there fails in the LFS
+  hooks; run it with `-c core.hooksPath=/dev/null`, and commit where the
+  pre-commit hooks run.
+- The gitleaks hook cannot build in the Claude cloud workspace (its Go
+  download is blocked); run the other hooks there with `SKIP=gitleaks`. CI
+  runs it.
+- No NU digests recorded on the Mac (arm64), so the NU test uses the
+  tolerance there; the Linux aarch64 VM has digests for the EMODPS cases only.

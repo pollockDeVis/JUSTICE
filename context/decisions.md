@@ -1,0 +1,94 @@
+# Decisions
+
+What was decided, newest first under each topic: the date, what, why, and
+"(user)" when the user decided. Link to the docs page that holds the detail.
+When a decision is replaced, replace its entry with one line naming what
+replaced it; git keeps the old text. Budget: 400 lines.
+
+## Scope and branches
+
+- 2026-12-16: JUSTICE v2 starts from a design outline by Fable, written from
+  a prompt built with the user. Fable gets the repo, the papers and the
+  RICE50+ GAMS model (user).
+- 2026-12-16: in v2, restructure and redesign the modules MOMA needs first;
+  the rest of the legacy code later (user).
+- 2026-12-16: the MOMARL code (`rl/`, torch) is not needed for MOMA; its
+  dependencies are the optional extra `rl` (user, `9bcb036`).
+- 2026-12-16: the docs stay a scaffold until the restructuring and the fixes
+  are done; `docs/moma_options.md` is the exception (user).
+- 2026-12-16: no golden outputs for MOMA: the rerun changes the MOMA results
+  anyway (user).
+- 2026-12-16: only the NU fix goes to `main`, for an NU release from `main`;
+  everything else goes into `justice-v2` (user). `main` (`v1.1.0`) already
+  holds the NU region aggregation fix (`d393b18`), and merging
+  `nu-region-mapping-fix` would bring `7b7ba25`, which changes the NU
+  outputs; how to tag is still open ([roadmap.md](roadmap.md)).
+- 2026-12-16: NU is fine and stays as it is (user).
+- 2026-12-16: `fixes-v1.2` holds `main` (`v1.1.0`) and
+  `nu-region-mapping-fix` only; the other branches stay as they are (user).
+- 2026-12-16: all MOMA fixes go in before the MOMA rerun, so the
+  optimization runs once. Every behavior change is opt-in for the MOMA code
+  paths with the `v1.1.0` behavior as the default, so the NU paths do not
+  change. Tag `v1.1.0` (`553ef65`) and the NU Zenodo zip stay untouched
+  (user, handoff note of 2026-12-16).
+
+## MOMA rerun
+
+Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
+
+- 2026-12-16: the MOMA convergence plots use the corrected hypervolume, fix 8
+  (user).
+- 2026-12-16: training on 50 climate members and re-evaluating the chosen
+  policies on 1001 is by design (user).
+- 2026-12-16: the Borg seeding (fix 5) is checked on the HPC with trial runs
+  (user).
+- 2026-12-16: the main run uses isoelastic utility with the elasticity of the
+  UTILITARIAN defaults, 1.45 (fix 4); a linear-utility sensitivity run is
+  optional (user).
+- 2026-12-16: the pilot runs with a smaller welfare epsilon than 10; the final
+  epsilons come from the pilot front (fix 6, user).
+- 2026-12-16: one joint optimization with 5 islands, then 15 single-agent
+  runs (3 focal profiles x 5 regions) (user, handoff note).
+- 2026-12-16: the options live in `MomaOptions`
+  (`justice/util/moma_options.py`); a run opts in through the `moma_options`
+  block of its config; `analysis/momadps_config.json` opts in to all of them.
+- 2026-12-16: Borg gets maximized objectives negated, and returns them
+  negated back (`ae639dd`); minimize-only problems such as NU are unchanged.
+  Not opt-in: Borg minimized the MOMA welfare by mistake.
+
+## Stack
+
+- 2026-12-16: a justfile for the common commands comes later (user).
+- 2026-12-16: GitHub Actions runs every pre-commit hook and the tests on
+  `main` and `justice-v2` (`5fdbe58`).
+- 2026-12-16: pre-commit for the hooks: ruff, basedpyright, whitespace and
+  file checks, gitleaks, and a commit-message check (`5fdbe58`).
+- 2026-12-16: basedpyright in standard mode on the core model, with a
+  baseline of the 33 existing errors (`cab6d0e`).
+- 2026-12-16: ruff on the core model only, line length 88; format and safe
+  fixes applied, the other 196 findings stay listed per file in
+  `pyproject.toml` until they are fixed (user: fix them in v2, not skip them)
+  (`38194a5`).
+- 2026-12-16: uv with a lockfile instead of Poetry (`ab2f664`). Python 3.10
+  (`.python-version`), `requires-python >=3.10,<3.12`; the numerical
+  libraries are pinned in `[tool.uv] constraint-dependencies` (numpy 1.24.3,
+  as NU). mkdocs-material 9.7.7, because 9.8 needs Python 3.11.
+
+## Agents
+
+- 2026-12-16: the shared state of the work lives in `context/`, as in
+  antislop-scaffolding; the `update-context` skill keeps it short (user).
+- 2026-12-16: no AI attribution in commit messages, enforced by a
+  commit-message hook (user).
+- 2026-12-16: the agent asks the user before pushing, deleting branches, or
+  deciding anything the notes leave open, and never commits to `main` (user).
+
+## Testing
+
+- 2026-12-16: the NU regression test (`tests/regression`) compares SHA-256
+  digests of the outputs per environment (OS, machine, numpy, AVX-512), and
+  falls back to a tolerance (objectives rtol 1e-9, diagnostics atol 1e-6) in
+  an environment without recorded digests. numpy's own exp, log and pow give
+  different last bits with and without AVX-512. The policies are kept as
+  verbatim CSV text, because the pandas parser does not round-trip every
+  value ([README](../tests/regression/README.md)).
