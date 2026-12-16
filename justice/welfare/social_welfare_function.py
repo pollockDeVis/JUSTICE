@@ -7,7 +7,9 @@ Derived from RICE50 model which is based on Berger et al. (2020).
 
 from enum import Enum
 from typing import Any
+
 import numpy as np
+
 from justice.objectives.objective_functions import (
     calculate_gini_index_c1,
 )
@@ -19,7 +21,9 @@ class RegionalUtility(str, Enum):
     """The per-period utility of calculate_spatially_disaggregated_welfare."""
 
     LINEAR = "linear"  # v1.1.0: consumption per capita itself (elasticity 0)
-    ISOELASTIC = "isoelastic"  # utility_function with the elasticity of marginal utility
+    ISOELASTIC = (
+        "isoelastic"  # utility_function with the elasticity of marginal utility
+    )
 
 
 # TODO: Need to change the name of this class to a more general name
@@ -96,7 +100,6 @@ class SocialWelfareFunction:
 
         # Limitarian Threshold Check
         if self.limitarian_threshold_emissions > 0 and emissions is not None:
-
             global_emissions = np.sum(emissions, axis=0)
             cumulative_emissions = np.cumsum(global_emissions, axis=0)
 
@@ -242,9 +245,9 @@ class SocialWelfareFunction:
             per_period_utility = states_aggregated_consumption_per_capita
 
         # Need to apply the discount rate over time dimension.
-        spatially_disaggregated_welfare = (
-            per_period_utility - 1
-        ) * discount_rate[None, :]
+        spatially_disaggregated_welfare = (per_period_utility - 1) * discount_rate[
+            None, :
+        ]
 
         # Calculate the welfare by summing across the temporal axis
         spatially_disaggregated_welfare = np.sum(
@@ -383,7 +386,7 @@ class SocialWelfareFunction:
             # and F is the prioritarian transformation
             # # Applying gini to spatially aggregated welfare
             # [Enflo] egalitarian measure should incorporate a measure of equality, multiplied or added to a measure of individual welfare
-            weighted_sum_of_utility = weighted_sum_of_utility * ((1 - gini))
+            weighted_sum_of_utility = weighted_sum_of_utility * (1 - gini)
 
         # Invert the utility to consumption
         inequality_aversion_inverted_utility = self.inverse_utility_function(

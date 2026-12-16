@@ -4,28 +4,38 @@ Original FaIR model can be found here: https://github.com/OMS-NetZero/FAIR
 """
 
 # FaIR Imports
+import copy
+import os
+import warnings
+from typing import Any
+
+# Other Imports
+import numpy as np
+import pandas as pd
 from fair import FAIR
-from fair.interface import fill, initialise
-from fair.io import read_properties
-from fair.forcing.ghg import etminan2016, leach2021ghg, meinshausen2020, myhre1998
-
-from fair.forcing.aerosol.erfaci import logsum
-from fair.forcing.aerosol.erfari import calculate_erfari_forcing
-from fair.forcing.minor import calculate_linear_forcing
-from fair.forcing.ozone import thornhill2021
-
-from fair.energy_balance_model import (
-    calculate_toa_imbalance_postrun,
-    step_temperature,
-)
-
+from fair.constants import SPECIES_AXIS, TIME_AXIS
 from fair.earth_params import (
     earth_radius,
     seconds_per_year,
 )
+from fair.energy_balance_model import (
+    calculate_toa_imbalance_postrun,
+    step_temperature,
+)
+from fair.forcing.aerosol.erfaci import logsum
+from fair.forcing.aerosol.erfari import calculate_erfari_forcing
+from fair.forcing.ghg import etminan2016, leach2021ghg, meinshausen2020, myhre1998
+from fair.forcing.minor import calculate_linear_forcing
+from fair.forcing.ozone import thornhill2021
+from fair.gas_cycle import calculate_alpha
+from fair.gas_cycle.ch4_lifetime import calculate_alpha_ch4
+from fair.gas_cycle.eesc import calculate_eesc
+from fair.gas_cycle.forward import step_concentration
+from fair.gas_cycle.inverse import unstep_concentration
+from fair.interface import fill, initialise
+from fair.io import read_properties
 
 # from fair.structure.species import multiple_allowed, species_types, valid_input_modes
-
 from fair.structure.units import (
     compound_convert,
     desired_concentration_units,
@@ -34,25 +44,9 @@ from fair.structure.units import (
     prefix_convert,
     time_convert,
 )
-
-from fair.constants import SPECIES_AXIS, TIME_AXIS
-
-from fair.gas_cycle import calculate_alpha
-from fair.gas_cycle.ch4_lifetime import calculate_alpha_ch4
-from fair.gas_cycle.eesc import calculate_eesc
-from fair.gas_cycle.forward import step_concentration
-from fair.gas_cycle.inverse import unstep_concentration
-
-# Other Imports
-import numpy as np
-import pandas as pd
-import warnings
-import os
-import copy
 from scipy.interpolate import interp1d
-from typing import Any
-from justice.util.enumerations import get_climate_scenario
 
+from justice.util.enumerations import get_climate_scenario
 
 # FaIR Model Constants
 fair_start_year = 1750
@@ -608,9 +602,7 @@ class CoupledFAIR(FAIR):
                 self._ch4_indices,
                 self._n2o_indices,
                 self._minor_ghg_indices,
-            )[
-                0:1, ..., self._ghg_indices
-            ]
+            )[0:1, ..., self._ghg_indices]
         if self.ghg_method == "meinshausen2020":  # this one is used currently
             self.forcing_array[
                 i_timepoint + 1 : i_timepoint + 2, ..., self._ghg_indices
@@ -624,9 +616,7 @@ class CoupledFAIR(FAIR):
                 self._ch4_indices,
                 self._n2o_indices,
                 self._minor_ghg_indices,
-            )[
-                0:1, ..., self._ghg_indices
-            ]
+            )[0:1, ..., self._ghg_indices]
             self.forcing_array[
                 i_timepoint + 1 : i_timepoint + 2, ..., self._ghg_indices
             ] = (
@@ -648,9 +638,7 @@ class CoupledFAIR(FAIR):
                 self._ch4_indices,
                 self._n2o_indices,
                 self._minor_ghg_indices,
-            )[
-                0:1, ..., self._ghg_indices
-            ]
+            )[0:1, ..., self._ghg_indices]
         elif self.ghg_method == "myhre1998":
             self.forcing_array[
                 i_timepoint + 1 : i_timepoint + 2, ..., self._ghg_indices
@@ -664,9 +652,7 @@ class CoupledFAIR(FAIR):
                 self._ch4_indices,
                 self._n2o_indices,
                 self._minor_ghg_indices,
-            )[
-                0:1, ..., self._ghg_indices
-            ]
+            )[0:1, ..., self._ghg_indices]
 
         # 6. aerosol direct forcing
         if self._routine_flags["ari"]:
@@ -1063,8 +1049,13 @@ class CoupledFAIR(FAIR):
                         & (df_conc["Region"] == "World"),
                         "Unit",
                     ].values[0]
-                    conc = conc * (
-                        mixing_ratio_convert[unit][desired_concentration_units[specie]]
+                    conc = (
+                        conc
+                        * (
+                            mixing_ratio_convert[unit][
+                                desired_concentration_units[specie]
+                            ]
+                        )
                     )
 
                     # fill FaIR xarray
@@ -1136,15 +1127,14 @@ class CoupledFAIR(FAIR):
         )
 
         if climate_ensembles is not None:
-
             climate_ensembles = np.array(climate_ensembles)
 
-            assert np.all(
-                climate_ensembles >= 1
-            ), "climate_ensembles must be greater than or equal to 1"
-            assert np.all(
-                climate_ensembles <= len(df_configs.index)
-            ), "climate_ensembles must be less than or equal to the number of ensembles"
+            assert np.all(climate_ensembles >= 1), (
+                "climate_ensembles must be greater than or equal to 1"
+            )
+            assert np.all(climate_ensembles <= len(df_configs.index)), (
+                "climate_ensembles must be less than or equal to the number of ensembles"
+            )
 
             # Subtract 1 from climate_ensembles to get the correct index using vectorized operations
             self.ensemble_indices = climate_ensembles - 1

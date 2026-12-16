@@ -9,14 +9,14 @@ This file computes the Marginal Abatement Cost (MAC) for the JUSTICE model using
 #Transitionary phase happens at 2045 for common backstop technology
 """
 
-from typing import Any
-from scipy.interpolate import interp1d
-import numpy as np
 import copy
+from typing import Any
+
+import numpy as np
+from scipy.interpolate import interp1d
 
 from config.default_parameters import AbatementDefaults
-from justice.util.enumerations import Abatement
-from justice.util.enumerations import get_economic_scenario
+from justice.util.enumerations import Abatement, get_economic_scenario
 
 
 class AbatementEnerdata:
@@ -91,7 +91,6 @@ class AbatementEnerdata:
         # Backstop Calculation
 
         if self.timestep != self.data_timestep:
-
             # Convert the 5 year rate to the timestep rate by decompounding
 
             self.backstop_cost_decline_rate = np.power(

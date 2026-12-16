@@ -36,6 +36,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.0",
+    "ruff>=0.17",
 ]
 docs = [
     "mkdocs==1.6.1",
@@ -69,3 +70,42 @@ packages = ["justice", "rl", "solvers", "analysis"]
 testpaths = ["tests"]
 # The tests import top-level modules such as run_optimization.
 pythonpath = ["."]
+
+[tool.ruff]
+# The target Python version is read from requires-python.
+line-length = 88
+# The core model first (justice-v2); the utilities, the visualizer, RL, the solvers
+# and the scripts join when they are restructured. Keep in step with the files of
+# the ruff hooks in .pre-commit-config.yaml and with [tool.basedpyright] include.
+include = [
+    "justice/__init__.py",
+    "justice/model.py",
+    "justice/abatement/**/*.py",
+    "justice/climate/**/*.py",
+    "justice/damage/**/*.py",
+    "justice/economy/**/*.py",
+    "justice/emissions/**/*.py",
+    "justice/objectives/**/*.py",
+    "justice/welfare/**/*.py",
+]
+
+[tool.ruff.lint]
+# E/W/F: pycodestyle and pyflakes, I: import order, UP: pyupgrade, B: bugbear,
+# SIM: simplify, C4: comprehensions, RUF: ruff's own, TID: import hygiene,
+# PLR2004: no inline magic numbers, PERF: slow patterns, PTH: pathlib over os.path.
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "C4", "RUF", "TID", "PLR2004", "PERF", "PTH"]
+
+
+[tool.ruff.lint.per-file-ignores]
+# The violations the legacy core files had when ruff was added (Dec 16, 2026). They
+# are fixed when the files are restructured; new files get every rule.
+"justice/abatement/abatement_enerdata.py" = ["E501"]
+"justice/climate/coupled_fair.py" = ["C408", "E501", "PLR2004", "PTH118", "PTH120"]
+"justice/climate/download_fair_configurations.py" = ["E501", "PTH118", "PTH120"]
+"justice/climate/temperature_downscaler.py" = ["E501"]
+"justice/damage/kalkuhl.py" = ["E501"]
+"justice/economy/neoclassical.py" = ["E501"]
+"justice/emissions/emission.py" = ["E501"]
+"justice/model.py" = ["B011", "E501", "PLR2004", "PTH123", "RUF002"]
+"justice/objectives/objective_functions.py" = ["E501", "PLR2004", "RUF002"]
+"justice/welfare/social_welfare_function.py" = ["E501", "F841", "PLR2004"]

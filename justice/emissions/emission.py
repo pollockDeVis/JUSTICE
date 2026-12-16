@@ -3,10 +3,12 @@ This is the emissions module that converts the output into emissions.
 #'CO2 emissions in [GtCO2/year]'
 """
 
+import copy
 from typing import Any
+
 import numpy as np
 from scipy.interpolate import interp1d
-import copy
+
 from justice.util.enumerations import get_economic_scenario
 
 

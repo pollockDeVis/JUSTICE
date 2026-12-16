@@ -10,7 +10,6 @@ Mean model ensemble from all RCPs used to link global mean temperature increase 
 Coefficients p and q determine the local temperature T. T = p + q*Global_Temperature
 """
 
-import numpy as np
 from typing import Any
 
 

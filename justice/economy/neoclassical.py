@@ -2,11 +2,11 @@
 This file contains the neoclassical economic part of the JUSTICE model.
 """
 
-from typing import Any
-from scipy.interpolate import interp1d
-import numpy as np
 import copy
+from typing import Any
 
+import numpy as np
+from scipy.interpolate import interp1d
 
 from config.default_parameters import EconomyDefaults
 from justice.util.enumerations import Economy, get_economic_scenario
@@ -67,18 +67,16 @@ class NeoclassicalEconomyModel:
         self.population_array = copy.deepcopy(input_dataset.POPULATION_ARRAY)
 
         # Assert that the number of scenarios in GDP and Population are the same.
-        assert (
-            self.gdp_array.shape[2] == self.population_array.shape[2]
-        ), "Number of scenarios in GDP and Population are not the same."
+        assert self.gdp_array.shape[2] == self.population_array.shape[2], (
+            "Number of scenarios in GDP and Population are not the same."
+        )
 
         # Selecting only the required scenario
         self.gdp_array = self.gdp_array[:, :, self.scenario]
         self.population_array = self.population_array[:, :, self.scenario]
 
         self.capital_init_arr = input_dataset.CAPITAL_INIT_ARRAY
-        self.savings_rate_init_arr = (
-            input_dataset.SAVING_RATE_INIT_ARRAY
-        )  # Probably won't be used. Can be passed while setting up the Savings Rate Lever
+        self.savings_rate_init_arr = input_dataset.SAVING_RATE_INIT_ARRAY  # Probably won't be used. Can be passed while setting up the Savings Rate Lever
 
         # Load PPP2MER conversion factor. Conversion factor for Purchasing Power Parity (PPP) to Market Exchange Rate (MER)
         # PPP is widely used to calculate international ineqquality (Milanovic, 2005)
@@ -162,7 +160,6 @@ class NeoclassicalEconomyModel:
             savings_rate = savings_rate.reshape(-1, 1)
 
         if timestep == 0:  # Initialize the capital and investment
-
             # Initialize the investment
             self._calculate_investment(timestep, savings_rate)
 
@@ -214,11 +211,7 @@ class NeoclassicalEconomyModel:
             ] * np.power(
                 (1 - self.depreciation_rate_capital),
                 (self.data_timestep),
-            ) + investment_tfp[
-                :, timestep - 1
-            ] * (
-                (self.data_timestep)
-            )
+            ) + investment_tfp[:, timestep - 1] * (self.data_timestep)
 
         # Calculate the TFP
         tfp = self.gdp_array / (
@@ -584,7 +577,9 @@ class NeoclassicalEconomyModel:
         for i in range(self.gdp_array.shape[0]):
             # for j in range(self.gdp_array.shape[2]):
             f = interp1d(
-                self.data_time_horizon, self.gdp_array[i, :], kind="linear"  # , j
+                self.data_time_horizon,
+                self.gdp_array[i, :],
+                kind="linear",  # , j
             )
             interp_data[i, :] = f(self.model_time_horizon)  # , j
 

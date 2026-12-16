@@ -14,8 +14,10 @@ Kalkuhl damage function taken from RICE50. It is a recursive function with the f
 Kalkuhl Reference: https://www.sciencedirect.com/science/article/pii/S0095069620300838
 """
 
-import numpy as np
 from typing import Any
+
+import numpy as np
+
 from config.default_parameters import DamageDefaults
 
 
@@ -219,9 +221,9 @@ class DamageKalkuhl:
         """
         # Validate that the temperature array has the expected shape.
         expected_shape = (len(self.region_list), self.climate_ensembles)
-        assert (
-            temperature.shape == expected_shape
-        ), f"Temperature array must be of shape {expected_shape} but got {temperature.shape}"
+        assert temperature.shape == expected_shape, (
+            f"Temperature array must be of shape {expected_shape} but got {temperature.shape}"
+        )
 
         # For performance, use local variables for arrays to reduce repeated attribute lookup.
         temp_arr = self.temperature_array  # shape: (region, 2, ensembles)

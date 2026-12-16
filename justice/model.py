@@ -2,26 +2,27 @@
 This is the main JUSTICE model.
 """
 
-import numpy as np
 import json
 from typing import Any
 
+import numpy as np
+
+from config.default_parameters import SocialWelfareDefaults
+from justice.abatement.abatement_enerdata import AbatementEnerdata
+from justice.climate.coupled_fair import CoupledFAIR
+from justice.climate.temperature_downscaler import TemperatureDownscaler
+from justice.damage.kalkuhl import DamageKalkuhl
+from justice.economy.neoclassical import NeoclassicalEconomyModel
+from justice.emissions.emission import OutputToEmissions
 from justice.util.data_loader import DataLoader
 from justice.util.enumerations import (
-    Economy,
-    DamageFunction,
     Abatement,
+    DamageFunction,
+    Economy,
     WelfareFunction,
 )
 from justice.util.model_time import TimeHorizon
-from justice.economy.neoclassical import NeoclassicalEconomyModel
-from justice.emissions.emission import OutputToEmissions
-from justice.damage.kalkuhl import DamageKalkuhl
-from justice.climate.coupled_fair import CoupledFAIR
-from justice.climate.temperature_downscaler import TemperatureDownscaler
-from justice.abatement.abatement_enerdata import AbatementEnerdata
 from justice.welfare.social_welfare_function import SocialWelfareFunction
-from config.default_parameters import SocialWelfareDefaults
 
 
 class JUSTICE:
@@ -83,7 +84,7 @@ class JUSTICE:
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
-            cls._instance = super(JUSTICE, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
         return cls._instance
 
     def __init__(
@@ -514,12 +515,11 @@ class JUSTICE:
 
         # Run the model for all timesteps except the last one. Damages and Abatement applies to the next timestep
         if timestep < (len(self.time_horizon.model_time_horizon) - 1):
-
             # Filling in the temperature of the first timestep from FAIR
             if timestep == 0:
-                self.data["global_temperature"][
-                    0, :
-                ] = self.climate.get_justice_initial_temperature()
+                self.data["global_temperature"][0, :] = (
+                    self.climate.get_justice_initial_temperature()
+                )
 
                 self.data["regional_temperature"][:, 0, :] = (
                     self.downscaler.get_regional_temperature(
@@ -669,9 +669,9 @@ class JUSTICE:
             if timestep < (len(self.time_horizon.model_time_horizon) - 1):
                 # Filling in the temperature of the first timestep from FAIR
                 if timestep == 0:
-                    self.data["global_temperature"][
-                        0, :
-                    ] = self.climate.get_justice_initial_temperature()
+                    self.data["global_temperature"][0, :] = (
+                        self.climate.get_justice_initial_temperature()
+                    )
 
                     self.data["regional_temperature"][:, 0, :] = (
                         self.downscaler.get_regional_temperature(
@@ -809,7 +809,6 @@ class JUSTICE:
 
         # Last timestep. Welfare_utilitarian_regional and welfare_utilitarian are calculated only for the last timestep
         if timestep == (len(self.time_horizon.model_time_horizon) - 1):
-
             (
                 self.data["states_aggregated_consumption_per_capita"],
                 self.data["spatially_aggregated_welfare"],
