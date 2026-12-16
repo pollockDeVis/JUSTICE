@@ -16,6 +16,7 @@ from justice.objectives.objective_functions import (
 
 from justice.util.regional_configuration import aggregate_by_macro_region
 from justice.util.emission_control_constraint import EmissionControlConstraint
+from justice.util.moma_options import MomaOptions
 
 
 # Scaling Values
@@ -210,6 +211,8 @@ def model_wrapper_momadps(**kwargs):
         "temperature_year_of_interest_index"
     )
     climate_ensemble_members = kwargs.pop("climate_ensemble_members")
+    # Opt-in behavior changes for MOMA; absent means the v1.1.0 behavior
+    moma_options = MomaOptions.from_dict(kwargs.pop("moma_options", None))
 
     # Normalization parameters (all provided via config)
     min_temperature = kwargs.pop("min_temperature")
@@ -258,10 +261,8 @@ def model_wrapper_momadps(**kwargs):
         rbf.set_decision_vars(decision_vars)
         macro_rbfs.append(rbf)
 
-    emission_constraint = EmissionControlConstraint(
-        max_annual_growth_rate=0.04,
-        emission_control_start_timestep=emission_control_start_timestep,
-        min_emission_control_rate=0.01,
+    emission_constraint = moma_options.emission_control_constraint(
+        emission_control_start_timestep
     )
 
     # --- Singleton JUSTICE handling -------------------------------------------------
@@ -436,6 +437,8 @@ def model_wrapper_momadps_single_agent(**kwargs):
         "temperature_year_of_interest_index"
     )
     climate_ensemble_members = kwargs.pop("climate_ensemble_members")
+    # Opt-in behavior changes for MOMA; absent means the v1.1.0 behavior
+    moma_options = MomaOptions.from_dict(kwargs.pop("moma_options", None))
 
     # Normalization parameters
     min_temperature = kwargs.pop("min_temperature")
@@ -498,10 +501,8 @@ def model_wrapper_momadps_single_agent(**kwargs):
         rbf.set_decision_vars(decision_vars)
         macro_rbfs.append(rbf)
 
-    emission_constraint = EmissionControlConstraint(
-        max_annual_growth_rate=0.04,
-        emission_control_start_timestep=emission_control_start_timestep,
-        min_emission_control_rate=0.01,
+    emission_constraint = moma_options.emission_control_constraint(
+        emission_control_start_timestep
     )
 
     # JUSTICE singleton handling

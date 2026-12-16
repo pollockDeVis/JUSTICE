@@ -24,7 +24,7 @@ from justice.util.enumerations import (
     WelfareFunction,
 )
 from justice.model import JUSTICE
-from justice.util.emission_control_constraint import EmissionControlConstraint
+from justice.util.moma_options import MomaOptions
 from justice.util.regional_configuration import (
     aggregate_by_macro_region,
     build_macro_region_mapping,
@@ -200,10 +200,9 @@ class NashProfileSimulator:
         )
         self.no_of_ensembles = int(self.model.__getattribute__("no_of_ensembles"))
 
-        self.emission_constraint = EmissionControlConstraint(
-            max_annual_growth_rate=0.04,
-            emission_control_start_timestep=self.emission_start_ts,
-            min_emission_control_rate=0.01,
+        self.moma_options = MomaOptions.from_config(cfg)
+        self.emission_constraint = self.moma_options.emission_control_constraint(
+            self.emission_start_ts
         )
         self.region_population = self.model.economy.get_population()
 

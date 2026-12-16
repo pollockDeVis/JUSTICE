@@ -74,5 +74,10 @@
                 136
             ],
     "stochastic_run": 0,
-    "temperature_year_of_interest": 2100
+    "temperature_year_of_interest": 2100,
+
+    "moma_options": {
+        "emission_control_start_mode": "clip",
+        "emission_control_growth_mode": "capped"
+    }
 }

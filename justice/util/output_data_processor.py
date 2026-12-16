@@ -27,6 +27,7 @@ from justice.util.enumerations import (
 )
 from justice.model import JUSTICE
 from justice.util.emission_control_constraint import EmissionControlConstraint
+from justice.util.moma_options import MomaOptions
 from solvers.emodps.rbf import RBF
 from justice.util.regional_configuration import aggregate_by_macro_region
 from justice.util.regional_configuration import build_macro_region_mapping
@@ -1818,10 +1819,9 @@ def run_momadps_policy(
 
     no_of_ensembles = model.__getattribute__("no_of_ensembles")
 
-    emission_constraint = EmissionControlConstraint(
-        max_annual_growth_rate=0.04,
-        emission_control_start_timestep=emission_start_ts,
-        min_emission_control_rate=0.01,
+    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
+    emission_constraint = MomaOptions.from_config(config).emission_control_constraint(
+        emission_start_ts
     )
 
     inv_temperature_range = 1.0 / (max_temperature - min_temperature)

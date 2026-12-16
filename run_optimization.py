@@ -37,6 +37,7 @@ from ema_workbench.em_framework.optimization import (
     EpsNSGAII,
 )
 
+from justice.util.moma_options import MomaOptions
 from justice.util.EMA_model_wrapper import (
     model_wrapper_emodps,
     model_wrapper_momadps,
@@ -455,6 +456,8 @@ def run_optimization_momadps(
     max_temperature_change = config["max_temperature_change"]
     consumption_min = config["consumption_min"]
     consumption_max = config["consumption_max"]
+    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
+    moma_options = MomaOptions.from_config(config)
 
     model = Model("JUSTICE", function=model_wrapper_momadps)
 
@@ -511,6 +514,7 @@ def run_optimization_momadps(
         Constant("max_temperature_change", max_temperature_change),
         Constant("consumption_min", consumption_min),
         Constant("consumption_max", consumption_max),
+        Constant("moma_options", moma_options.to_dict()),
     ]
 
     model.uncertainties = [CategoricalParameter("ssp_rcp_scenario", tuple(range(8)))]
@@ -724,6 +728,8 @@ def run_single_agent_momadps(
     max_temperature_change = config["max_temperature_change"]
     consumption_min = config["consumption_min"]
     consumption_max = config["consumption_max"]
+    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
+    moma_options = MomaOptions.from_config(config)
 
     data_loader = DataLoader()
     region_list = data_loader.REGION_LIST
@@ -808,6 +814,7 @@ def run_single_agent_momadps(
         Constant("max_temperature_change", max_temperature_change),
         Constant("consumption_min", consumption_min),
         Constant("consumption_max", consumption_max),
+        Constant("moma_options", moma_options.to_dict()),
         Constant("variable_macro_index", variable_macro_index),
         Constant("fixed_centers", fixed_centers.tolist()),
         Constant("fixed_radii", fixed_radii.tolist()),
@@ -961,6 +968,8 @@ def setup_model_from_config(config_path, mapping_base_path="data/input"):
     max_temperature_change = config["max_temperature_change"]
     consumption_min = config["consumption_min"]
     consumption_max = config["consumption_max"]
+    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
+    moma_options = MomaOptions.from_config(config)
 
     model = Model("JUSTICE", function=model_wrapper_momadps)
 
@@ -1015,6 +1024,7 @@ def setup_model_from_config(config_path, mapping_base_path="data/input"):
         Constant("max_temperature_change", max_temperature_change),
         Constant("consumption_min", consumption_min),
         Constant("consumption_max", consumption_max),
+        Constant("moma_options", moma_options.to_dict()),
     ]
 
     model.uncertainties = [CategoricalParameter("ssp_rcp_scenario", tuple(range(8)))]

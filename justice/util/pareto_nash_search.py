@@ -21,6 +21,7 @@ from justice.util.enumerations import (
 )
 from justice.model import JUSTICE
 from justice.util.emission_control_constraint import EmissionControlConstraint
+from justice.util.moma_options import MomaOptions
 from justice.util.regional_configuration import (
     aggregate_by_macro_region,
     build_macro_region_mapping,
@@ -238,10 +239,9 @@ def _init_worker(
     _G["no_of_ensembles"] = int(model.__getattribute__("no_of_ensembles"))
 
     # --- constraint (once) ---
-    _G["emission_constraint"] = EmissionControlConstraint(
-        max_annual_growth_rate=0.04,
-        emission_control_start_timestep=emission_start_ts,
-        min_emission_control_rate=0.01,
+    _G["moma_options"] = MomaOptions.from_config(config)
+    _G["emission_constraint"] = _G["moma_options"].emission_control_constraint(
+        emission_start_ts
     )
 
     # --- precompute constants & preallocate buffers (once) ---

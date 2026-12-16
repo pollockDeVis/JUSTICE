@@ -29,13 +29,6 @@ ENVIRONMENT = nu_cases.environment_key()
 RECORDED = GOLDEN["environments"].get(ENVIRONMENT, {}).get("cases", {})
 REFERENCE = GOLDEN["environments"][GOLDEN["reference_environment"]]["cases"]
 
-# 7b7ba25 (Nov 19, 2026) changed the default growth limit of EmissionControlConstraint,
-# which the NU paths use. The next commit makes it opt-in and removes this marker.
-_GROWTH_CAP_DEFAULT_CHANGED = pytest.mark.xfail(
-    strict=True, reason="7b7ba25 changed the EmissionControlConstraint default"
-)
-
-
 @pytest.fixture(scope="module")
 def golden_arrays():
     with np.load(nu_cases.GOLDEN_NPZ) as data:
@@ -112,7 +105,6 @@ def test_golden_outputs_come_from_v110():
                for e in GOLDEN["environments"].values())
 
 
-@_GROWTH_CAP_DEFAULT_CHANGED
 def test_optimization_objective_matches_v110(policies, golden_arrays):
     """model_wrapper_emodps: objectives and all outputs for the SSP2 policies."""
     results = nu_cases.run_emodps_cases(REPO_ROOT, policies)
@@ -121,7 +113,6 @@ def test_optimization_objective_matches_v110(policies, golden_arrays):
         _compare(case, summary, golden_arrays)
 
 
-@_GROWTH_CAP_DEFAULT_CHANGED
 def test_reevaluation_matches_v110(golden_arrays):
     """run_model_with_optimal_policy: all outputs with all 1001 climate members."""
     results = nu_cases.run_reevaluation_case()
