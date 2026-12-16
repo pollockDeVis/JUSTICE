@@ -345,6 +345,8 @@ welfare (B5).
 | `candidates --run` | The coarse filters of notebook section 1b (`pilot_epsilons`: welfare shares 0.05 to 1.00, fraction steps 0.02 to 0.40) on the front. Among the filters that leave exactly five policies, the smallest welfare share, then the smallest fraction step. `candidates.csv` = those five rows in front order: the five strategies of every region, action 0 to 4. If no filter leaves five: `filter_grid.csv` (the count per cell), `NEEDS_DECISION`, exit code 3. |
 | `payoff --run --workers N` | `run_5pow5_payoff_table` on `candidates.csv` with `config.json` and N worker processes (always given: `cpu_count()` counts the whole node). The rows are then sorted by profile, each line kept as written, so the table and the numbering of the equilibria do not depend on the order in which the workers finished. |
 | `equilibria --run` | `pareto_nash_set` and `undominated_equilibria` on the payoff table. `pareto_nash.csv` numbers the equilibria 0, 1, ... in payoff-table order (column `payoff_row`: the row in the payoff table); the focal profiles and the single-agent runs refer to these rows. Writes `focal_profiles.json` and `indicators.json` (below), and simulates the focal profiles into `simulations/` with `simulate_nash_profiles_by_row_index` (the datasets of notebook section 3). |
+| `single --run --profile 0..2 --agent 0..4 --nfe [--max-time-hours]` | `run_single_agent_momadps` into `06_single/profile_<p>/agent_<k>`: region k free, the other four at their strategy of focal profile p (`policy_index` = its row in `pareto_nash.csv`, the policy bank `candidates.csv`), the first seed of the game. Epsilons: one fifth of region k's welfare epsilon in `config.json`, and 0.01 for the fraction. `--nfe` is per island and has no default. |
+| `verdict --run` | Needs all 15 single-agent runs. Per focal profile and region, with (w\*, f\*) the region's payoff at the profile and e_w, e_f the joint run's epsilons for its welfare and the fraction, on every point of the run's final archives (island snapshots and the optimizer's archive): FAIL if a point has w >= w\* and f <= f\* and w > w\* + e_w or f < f\* - e_f; PASS if not FAIL and a point lies within e_w and e_f of (w\*, f\*); INCONCLUSIVE otherwise. Also the highest-welfare point: its welfare gain over w\* (absolute and in % of \|w\*\|) and its change in the fraction. Writes `06_single/verdicts.json` with the counts per profile. |
 | `convergence --run` | A stub this week: writes only `DONE`; the hypervolume curves come in January. Deletes nothing. |
 | `bundle --run` | Tars every file under 5 MB of the run folder into `results_<game>.tar.gz`. Always rebuilt, since the single-agent runs add files after the driver. |
 
@@ -383,7 +385,9 @@ analysis/hpc/status.sh
 The test `tests/test_hpc_scripts.py` runs `driver.sh` without SLURM, modules
 or `mpirun` (EpsNSGAII, two climate members): it stops at `candidates` with
 exit code 3, `status.sh` flags it, and a second submission skips the six
-finished stages.
+finished stages. `tests/test_moma_single.py` runs one task of
+`single_agent_array.sh` the same way, with the other 14 runs already done: it
+runs its single-agent run, then the verdict and the bundle.
 
 ### Focal profiles and indicators
 

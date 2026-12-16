@@ -120,6 +120,30 @@ def parser() -> argparse.ArgumentParser:
         p = stages.add_parser(name, help=text)
         p.add_argument("--run", type=_path, required=True)
 
+    p = stages.add_parser(
+        "single",
+        help="single-agent run: one region free, the others at a focal profile",
+    )
+    p.add_argument("--run", type=_path, required=True)
+    p.add_argument(
+        "--profile",
+        type=int,
+        required=True,
+        choices=range(3),
+        help="0 uniform, 1 lowest fraction, 2 highest fraction",
+    )
+    p.add_argument(
+        "--agent",
+        type=int,
+        required=True,
+        choices=range(5),
+        help="the free macro region, in the order of R5_regions.json",
+    )
+    _add_optimizer_arguments(p, "evaluations per island")
+
+    p = stages.add_parser("verdict", help="deviation test of the focal profiles")
+    p.add_argument("--run", type=_path, required=True)
+
     p = stages.add_parser("payoff", help="payoff table of the 5^5 profiles")
     p.add_argument("--run", type=_path, required=True)
     p.add_argument(
@@ -149,6 +173,14 @@ def run(args: argparse.Namespace) -> int:
         return opt.joint(args.run, args.seed, args.nfe, _settings(args))
 
     from analysis.moma_pipeline import postprocess as post
+    from analysis.moma_pipeline import single as sa
+
+    if args.stage == "single":
+        if args.nfe is None:
+            raise StageFailed("single needs --nfe (evaluations per island)")
+        return sa.single(args.run, args.profile, args.agent, args.nfe, _settings(args))
+    if args.stage == "verdict":
+        return sa.verdict(args.run)
 
     if args.stage == "payoff":
         return post.payoff(args.run, args.workers, chunksize=args.chunksize)

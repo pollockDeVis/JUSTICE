@@ -16,7 +16,6 @@ done. Budget: 100 lines.
    the single-agent array with a dependency). Left:
    - the smoke job (`analysis/hpc/smoke.sh`): modules, memory, `mpirun` or
      `srun`, throughput; then the walltimes;
-   - the `single` and `verdict` stages the array calls (B6);
    - `nm -D libborgmm.so` on the cluster: the source exports
      `BORG_Algorithm_output_frequency` and `ms_max_time`;
    - memory per rank from `sacct` on the January jobs (16 GB per core was

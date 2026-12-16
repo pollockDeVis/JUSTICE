@@ -20,8 +20,8 @@ Last updated: 2026-12-16.
     `equilibria`, `convergence` stub, `bundle`);
   - [x] B4 SLURM scripts (`analysis/hpc/`: `smoke.sh`, `driver.sh`,
     `single_agent_array.sh`, `status.sh`), untested on the cluster;
-  - B6 single-agent stage and verdict; B5 decile welfare; B7 re-evaluation
-    on 1001 members.
+  - [x] B6 single-agent stage and verdict (`single`, `verdict`);
+  - B5 decile welfare; B7 re-evaluation on 1001 members.
   Launches on DelftBlue by Saturday 19 December.
 
 ## Next

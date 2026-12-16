@@ -138,7 +138,7 @@ def prepilot(
 
 
 # --- optimizations -----------------------------------------------------------------
-def _set_islands(config: dict, optimizer: str) -> None:
+def set_islands(config: dict, optimizer: str) -> None:
     """BORG_ISLANDS from the game block; a different value in the environment is an
     error, since it would silently change the run."""
     if optimizer != "MMBorgMOEA":
@@ -159,7 +159,7 @@ def optimize(
     from run_optimization import run_optimization_momadps
 
     config = read_json(config_path)
-    _set_islands(config, settings["optimizer"])
+    set_islands(config, settings["optimizer"])
     g.reset_models()
     random.seed(seed)
     np.random.seed(seed)
