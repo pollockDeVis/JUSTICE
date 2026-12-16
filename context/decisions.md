@@ -48,6 +48,11 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   evaluations by default; the evaluation log for the seeding check is written
   in Python, because `libborgmm.so` has no `output_evaluations`
   ([docs](../docs/moma_options.md#the-rerun-pipeline)).
+- 2026-12-16: one driver job per game and one array for the single-agent
+  runs, as the plan recommends (`01_moma_plan.md`, 6.5); the last array task
+  to finish runs the verdict. The scripts default to the March modules
+  (`2025`, `openmpi`) and to `--mem-per-cpu=3900M`; both are variables to set
+  after the smoke job (B4, [docs](../docs/moma_options.md#on-the-cluster)).
 - 2026-12-16: the `payoff` stage sorts the payoff table by profile, so the
   equilibria in `pareto_nash.csv` are numbered the same for the same inputs;
   without a uniform profile among the undominated equilibria, focal profile 0

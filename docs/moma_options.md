@@ -355,6 +355,36 @@ welfare (B5).
 another value. After the run, rank 0 writes `final_archive.csv` (the
 archive the optimizer returns) and `epsilon_progress.csv`.
 
+### On the cluster
+
+`analysis/hpc/` holds four SLURM scripts. They are untested drafts until the
+smoke job has run: adjust the modules and the memory there. Their settings are
+variables at the top, and environment variables override them (`MOMA_REPO`,
+the code copy, default `/scratch/$USER/JUSTICE`; `MOMA_RUNS`, default
+`/scratch/$USER/moma_runs`; `MOMA_MODULES`, default `2025 openmpi`;
+`MOMA_MPIRUN`; the hours given to Borg). Create `logs/` in the folder you
+submit from first: SLURM needs it.
+
+| Script | Does |
+|---|---|
+| `smoke.sh [game]` | `prepilot` and a pilot in a fresh run folder `smoke_<game>_<job>`, with Borg's own limit (0.1 h) and the evaluation log; prints the exported Borg symbols and the number of evaluations in the time, then runs `epsilons`. |
+| `driver.sh <game>` | One node, 61 ranks: every stage of the game in order, `pilot` and `joint` under `mpirun`, the rest serially (`payoff` with 60 workers). `--requeue`; resubmitting resumes at the first unfinished stage. Stops at the first failure, and at `candidates` with exit code 3. Runs `reevaluate` only if the code copy has it. |
+| `single_agent_array.sh <game>` | The 15 single-agent runs as an array (`0-14%5`; task i: profile i // 5, region i % 5), submitted with `--dependency=afterok:<driver job>` and `--kill-on-invalid-dep=yes`. The task that finds all 15 runs done runs `verdict` and `bundle` (a `mkdir` lock makes it one task). |
+| `status.sh [game ...]` | `STATUS` of every game, flagged when a stage failed or needs a decision, then `squeue` and the jobs of the last three days. |
+
+```
+mkdir -p logs
+sbatch analysis/hpc/smoke.sh g0
+sbatch --job-name=moma_g0 analysis/hpc/driver.sh g0
+sbatch --dependency=afterok:<driver job id> --kill-on-invalid-dep=yes analysis/hpc/single_agent_array.sh g0
+analysis/hpc/status.sh
+```
+
+The test `tests/test_hpc_scripts.py` runs `driver.sh` without SLURM, modules
+or `mpirun` (EpsNSGAII, two climate members): it stops at `candidates` with
+exit code 3, `status.sh` flags it, and a second submission skips the six
+finished stages.
+
 ### Focal profiles and indicators
 
 The focal profiles are chosen among the undominated equilibria, in the order of

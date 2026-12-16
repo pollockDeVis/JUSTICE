@@ -11,11 +11,12 @@ done. Budget: 100 lines.
 1. **HPC environment** (the user): uv on the cluster, MM-Borg compiled again.
 2. **Job setup** (step 5 of the handoff note): entry points, run folders,
    manifest, `DONE` markers, Borg `maxTime` and the snapshot interval are
-   done (`analysis/moma_pipeline`, B2). Left:
-   - a launcher that retries a failed start and skips finished runs;
-     `--requeue` for node failures (B4);
-   - the 15 single-agent runs as one job array (index to profile and region),
-     started with a SLURM dependency (B4, B6);
+   done (`analysis/moma_pipeline`, B2), and so are the SLURM scripts
+   (`analysis/hpc/`, B4: driver with `--requeue` that skips finished stages,
+   the single-agent array with a dependency). Left:
+   - the smoke job (`analysis/hpc/smoke.sh`): modules, memory, `mpirun` or
+     `srun`, throughput; then the walltimes;
+   - the `single` and `verdict` stages the array calls (B6);
    - `nm -D libborgmm.so` on the cluster: the source exports
      `BORG_Algorithm_output_frequency` and `ms_max_time`;
    - memory per rank from `sacct` on the January jobs (16 GB per core was

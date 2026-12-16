@@ -35,8 +35,9 @@ restructuring is done.
 | `solvers/convergence/pareto.py` | Epsilon-nondominated sorting | - | CSVs -> reference set | - | legacy |
 | `justice/util/EMA_model_wrapper.py` | EMA wrappers: NU (`model_wrapper_emodps`) and MOMA (joint and single-agent) | - | levers -> objectives | - | legacy, MOMA |
 | `run_optimization.py` | Optimization runners for NU, MOMA joint and single-agent; MOMA runners take `run_dir` and the Borg settings (`maxTime`, snapshot interval, evaluation log) | `uv run python run_optimization.py` (edited by hand); MOMA through `analysis/moma_pipeline` | config -> `data/` archives | - | legacy, MOMA |
-| `analysis/hpc_run.py`, `analysis/hpc_slurm_scripts/` | Cluster entry point and SLURM scripts | `hpc_run.py <nfe> <swf> <seed> ...` | -> run folders | - | legacy |
+| `analysis/hpc_run.py`, `analysis/hpc_slurm_scripts/` | Cluster entry point and SLURM scripts of the earlier runs (kept as they were) | `hpc_run.py <nfe> <swf> <seed> ...` | -> run folders | - | legacy |
 | `analysis/moma_pipeline/` | The MOMA rerun as one command per stage, one run folder per game (STATUS, manifest, DONE markers) | `python -m analysis.moma_pipeline <stage> --run <run>` | game file -> run folder | [MOMA options](../docs/moma_options.md#the-rerun-pipeline) | MOMA |
+| `analysis/hpc/` | SLURM scripts of the rerun: smoke job, one driver per game, the single-agent array, status | `sbatch analysis/hpc/driver.sh <game>` | -> run folder | [MOMA options](../docs/moma_options.md#on-the-cluster) | MOMA |
 | `analysis/games/` | Game files: the MOMA config plus a `game` block and the game's options | - | - | [MOMA options](../docs/moma_options.md#game-files) | MOMA |
 | `analysis/*_config.json` | Run configs; `momadps_config.json` opts in to the MOMA fixes | - | - | [MOMA options](../docs/moma_options.md) | MOMA |
 | `rl/` | MOMARL (PPO, GNN); optional extra `rl` | `uv sync --extra rl` | - | [MOMARL](../docs/optimisation/momarl.md) | legacy |

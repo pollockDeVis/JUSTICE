@@ -18,7 +18,8 @@ Last updated: 2026-12-16.
     (`analysis/moma_pipeline`, `analysis/games/g0`, `g1`, `g1m`);
   - [x] B3 post-processing stages (`reference`, `candidates`, `payoff`,
     `equilibria`, `convergence` stub, `bundle`);
-  - B4 SLURM scripts and `status.sh`;
+  - [x] B4 SLURM scripts (`analysis/hpc/`: `smoke.sh`, `driver.sh`,
+    `single_agent_array.sh`, `status.sh`), untested on the cluster;
   - B6 single-agent stage and verdict; B5 decile welfare; B7 re-evaluation
     on 1001 members.
   Launches on DelftBlue by Saturday 19 December.
