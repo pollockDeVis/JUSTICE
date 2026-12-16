@@ -155,6 +155,30 @@ Open: check in the Borg C source on the cluster how `borgms` and `borgmm` seed
 themselves, in particular whether `BORG_Algorithm_ms_run` reseeds after the
 Python call. If it does, the seed has to be set another way.
 
+## Fix 6: epsilons from a pilot run (prepared, needs the pilot)
+
+The welfare epsilon of 10 was sized for the old front (welfare minimized by
+mistake, fix in the Borg adapter) and for linear utility. With isoelastic
+utility (fix 4) the regional welfare is about -100 and varies by hundredths
+between random policies, so the epsilons must come from a pilot run with all
+fixes: 5 islands, about 10,000 to 20,000 evaluations per island.
+
+`analysis/pilot_epsilons.py` does the analysis once the pilot has run:
+
+1. checks that each island's final archive is epsilon-nondominated in the
+   declared directions (as `analysis/check_archive_direction.py`);
+2. proposes the welfare epsilons as 1% of each region's welfare range on the
+   pilot front, and 0.01 for the fraction above 2 °C (which moves in steps of
+   0.02 with 50 SOWs);
+3. searches the coarse filter of notebook section 1b (in v1.1.0: 50 for
+   welfare, 0.1 for the fraction) that leaves exactly five candidate policies,
+   the five strategies of each region in the game. If no filter does, the front
+   is too narrow; stop and discuss before going on.
+
+Still to do: run the pilot (it needs MM-Borg on the cluster), choose its
+provisional epsilons, then set `epsilons` in `analysis/momadps_config.json` and
+the coarse filter in the notebook from the script's output.
+
 ## Fix 7: no unused welfare computation
 
 Not an option: the results do not change. The MOMA sites called
