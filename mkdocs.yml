@@ -61,6 +61,7 @@ nav:
   - Optimisation:
       - MOEA: optimisation/moea.md
       - MOMARL: optimisation/momarl.md
+      - MOMA options: moma_options.md
   - Analysis: analysis.md
   - Reference:
       - Regions: reference/regions.md
