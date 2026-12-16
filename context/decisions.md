@@ -51,7 +51,8 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   clubs is an artefact of the modelling assumptions (user).
 - 2026-12-16: re-evaluation and post-processing run on the HPC, chained
   after the optimizations, so only the analysis runs locally; several
-  experiments are launched before the Christmas break (user).
+  experiments are launched by Saturday 19 December 2026, the last day before
+  the Christmas break (user).
 
 - 2026-12-16: the MOMA convergence plots use the corrected hypervolume, fix 8
   (user).

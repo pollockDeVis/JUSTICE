@@ -49,12 +49,13 @@ done. Budget: 100 lines.
    runs, hypervolume curves, `MOMA_reproduction.ipynb` end to end. The
    re-evaluation (1001 members) and the post-processing run on the HPC,
    chained after each optimization; only the analysis runs locally.
-7. **Timeline**: several experiments launched before the Christmas break,
-   analysed after it; submission in January 2027.
+7. **Timeline**: several experiments launched by Saturday 19 December 2026,
+   the last day before the Christmas break (user), analysed after it;
+   submission in January 2027.
 
 ## Open questions
 
-- The last day to launch before the break, and the submission date.
+- The submission date in January.
 - Which branch the rerun runs from: `fixes-v1.2` as it is, or `justice-v2`
   after the MOMA modules are restructured.
 - The pilot's welfare epsilon (random policies differ by 0.02 to 0.05 per
