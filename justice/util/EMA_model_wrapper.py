@@ -395,6 +395,8 @@ def model_wrapper_momadps(**kwargs):
         model.welfare_function,
         macro_consumption_per_capita_history,
         macro_region_names=macro_region_names,
+        model=model,
+        region_to_macro=region_to_macro,
     )
 
     fraction_above_threshold = fraction_of_ensemble_above_threshold(
@@ -619,6 +621,8 @@ def model_wrapper_momadps_single_agent(**kwargs):
         model.welfare_function,
         macro_consumption_per_capita_history,
         macro_region_names=macro_region_names,
+        model=model,
+        region_to_macro=region_to_macro,
     )
     agent_welfare = float(spatial_welfare[variable_macro_index])
 

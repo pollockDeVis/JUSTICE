@@ -32,6 +32,11 @@ between the game files (`analysis/games/`), described under
 | Option | v1.1.0 default | Games |
 |---|---|---|
 | `regional_time_preference` | `null` (0.015 for every region) | g1, g1m, g3 |
+| `regional_inequality_aversion` | `null` (macro mean consumption per capita) | g2, g3 |
+| `damage_income_elasticity`, `damage_gain_income_elasticity`, `decile_floor_rebalancing` | none: required with a positive aversion | g2, g3 |
+| `abatement_income_elasticity` | `"budolfson"` | g2, g3 |
+| `decile_consumption_floor` | 0.2733 (thousand USD) | g2, g3 |
+| `decile_shares_path` | `null` (`data/input/decile_shares_ssp2_ed57.csv`) | g2, g3 |
 
 ## Fix 1: emission control rate in the start year and after
 
@@ -275,6 +280,93 @@ bit-identical; every MOMA site passes the rates in the region order.
 Checked on Dec 16, 2026: the objectives of the five sites for random
 policies, with no options block and with the rerun options, are
 bit-identical to `justice-v2` (`06d5670`).
+
+### Inequality within regions, over income deciles (`regional_inequality_aversion`)
+
+A macro region with a positive inequality aversion a gets its welfare from the
+consumption of the ten income deciles of each of its regions, after RICE50x
+(`modules/mod_inequality.gms`). The deciles are computed from the model outputs
+after the run and do not feed back into the economy, so the model dynamics are
+those of G0; only the objective changes (`justice/welfare/decile_welfare.py`).
+A region with aversion 0, and every region without the option, keeps the
+existing path, bit for bit.
+
+For region n, year t and decile d, with q the decile's income share:
+
+```
+w_dam  = q^xi / sum_d q^xi            xi: damage_income_elasticity
+w_gain = q^xi_g / sum_d q^xi_g        xi_g: damage_gain_income_elasticity
+w_abat = q^omega / sum_d q^omega      omega: abatement_income_elasticity, or
+         omega = 3.3219 - 0.2334 ln(baseline GDP per capita in USD)   ("budolfson")
+k    = consumption / net output                      (1 - savings rate)
+G    = mean over SOWs of gross output * k
+Dpos = mean over SOWs of max(damage, 0) * k          damages
+Dneg = mean over SOWs of max(-damage, 0) * k         gains (negative damages)
+A    = mean over SOWs of abatement cost * k
+c    = 1e3 (G q - Dpos w_dam + Dneg w_gain - A w_abat) / (0.1 population)
+c    = max(c, floor), after the rebalancing if it is on
+EDE(r, t) = [sum over n in r, d of (0.1 pop(n,t) / pop(r,t)) c^(1-a)]^(1/(1-a))
+W(r) = sum over t of discount(r, t) (u(EDE) - 1)
+```
+
+`u` is the per-period utility of `regional_utility` (isoelastic, 1.45, in the
+rerun) and the discount follows `regional_time_preference` if it is set. The
+SOW mean comes first because the risk aversion is 0, as in the existing
+regional welfare. c is in thousand USD per person, the unit of the macro
+consumption per capita; without a floor the deciles of a region add up to its
+consumption. The baseline GDP per capita is the scenario's exogenous GDP over
+population (`economy.gdp_array`, trillion USD, over `population_array`,
+million), not the model's output. Damages are split into their positive and
+negative parts in each SOW before the mean, so that gains get their own
+elasticity.
+
+**The shares** come from RICE50x (`data_ed57`, parameter `quantiles`, SSP2),
+converted without a GAMS licence by `analysis/convert_rice50x_deciles.py` into
+`data/input/decile_shares_ssp2_ed57.csv` (57 regions, 2015 to 2100 in five-year
+steps). On load they are ordered as the model's regions, interpolated linearly
+to the model's years, held at the 2100 value after 2100, and divided by their
+sum per region and year (two raw cells do not sum to 1: `sui` 2015, 1.0548,
+and `golf57` 2015, 1.0109). Their order is kept as given: in 136 of the 1,026
+region-years a decile has a smaller share than the one below it.
+
+**Options without a default.** `damage_income_elasticity`,
+`damage_gain_income_elasticity` and `decile_floor_rebalancing` must be set in
+any config with a positive aversion; a config without them is refused. Their
+values are not fixed in the code.
+
+**The floor and the rebalancing.** `decile_consumption_floor` (thousand USD per
+person and year; `null` for none) bounds each decile from below. With
+`decile_floor_rebalancing`, RICE50x's loop (`mod_inequality.gms`, lines 316 to
+322) runs first on each region and year: every decile below the floor is raised
+to it, the amount added is taken from all ten deciles in equal parts, and this
+repeats; the region's total is kept. In RICE50x this loop is a calibration
+step, not part of a policy run. Where a region's mean is below the floor, no
+redistribution can lift every decile; there every decile ends at the floor.
+
+**The floor diagnostic** (`analysis/check_decile_floor.py`) runs the two fixed
+policies of `check_moma_input_scaling.py` and reports the share of (region,
+year up to 2100, decile) cells below the floor per macro region, the regions
+and years where it binds, and the region-years with net gains. The decile
+choices are its arguments. Measured on Dec 16, 2026 (SSP245, the 50 climate
+members of the config, floor 0.2733, no rebalancing, gain elasticity 1): with a
+damage elasticity of 0.60 or of 0.85, no cell is below the floor in either
+run; the lowest decile consumption is 0.278. Net gains occur in `fin`, `nor`
+(R5OECD) and `rus` (R5REF) from 2019; in R5ASIA, R5LAM and R5MAF only under
+fast mitigation, from 2141, at most 0.03% of gross output.
+
+Tests (`tests/test_decile_welfare.py`): the shares sum to 1 and keep their
+order; the deciles sum to the regional consumption (1e-10, regions with gains
+included); equal shares with unit elasticities give every decile the mean;
+gains use their own weights, and with the damage elasticity for gains the
+result equals the signed formula; a hand-computed case with two regions,
+three years and two SOWs; the EDE never rises with the aversion; aversion 0 on
+the decile path gives the G0 objectives to 1e-9; only the regions with a
+positive aversion change; the rebalancing keeps the total; every MOMA site
+computes the decile welfare; the diagnostic counts the cells. Checked on Dec
+16, 2026: without the option the objectives of the five sites are
+bit-identical to `justice-v2`. One evaluation of `model_wrapper_momadps` with
+50 members took 0.608 s without the deciles and 0.622 s with them in three
+regions (median of 7).
 
 ## The rerun pipeline
 

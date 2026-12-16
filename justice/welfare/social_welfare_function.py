@@ -302,6 +302,42 @@ class SocialWelfareFunction:
             per_period_utility = states_aggregated_consumption_per_capita
         return np.sum((per_period_utility - 1) * discount_rate, axis=1)
 
+    def calculate_welfare_of_equivalent_consumption(
+        self,
+        equivalent_consumption,
+        utility=RegionalUtility.LINEAR,
+        regional_time_preference=None,
+    ):
+        """The welfare of each region from its equally distributed equivalent
+        consumption per year (regions x years, the states of the world already
+        aggregated): the discounted sum over time of (per-period utility - 1), as
+        calculate_spatially_disaggregated_welfare (MOMA decile welfare)."""
+        utility = RegionalUtility(utility)
+        ede = np.maximum(np.asarray(equivalent_consumption, dtype=float), SMALL_NUMBER)
+        if regional_time_preference is None:
+            discount_rate = self.calculate_discount_rate(
+                pure_rate_of_social_time_preference=self.pure_rate_of_social_time_preference,
+                model_time_horizon=self.model_time_horizon,
+                timestep=self.timestep,
+            )[None, :]
+        else:
+            rates = np.asarray(regional_time_preference, dtype=float)
+            if rates.shape != (ede.shape[0],):
+                raise ValueError(
+                    f"expected one time preference rate per region ({ede.shape[0]}), "
+                    f"got shape {rates.shape}"
+                )
+            discount_rate = self.calculate_regional_discount_rate(
+                rates, self.model_time_horizon, self.timestep
+            )
+        if utility is RegionalUtility.ISOELASTIC:
+            per_period_utility = self.utility_function(
+                ede, self.elasticity_of_marginal_utility_of_consumption
+            )
+        else:
+            per_period_utility = ede
+        return np.sum((per_period_utility - 1) * discount_rate, axis=1)
+
     @staticmethod
     def calculate_regional_discount_rate(rates, model_time_horizon, timestep):
         """Discount factors (regions x years): 1 / (1 + rate_r) ** (timestep * i), as

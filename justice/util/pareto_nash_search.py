@@ -384,6 +384,8 @@ def _simulate_profile(
         model.welfare_function,
         macro_cpc_hist,
         macro_region_names=_G["macro_region_names"],
+        model=model,
+        region_to_macro=_G["region_to_macro"],
     )
     welfare_vec = np.asarray(welfare_vec, dtype=np.float64)
 

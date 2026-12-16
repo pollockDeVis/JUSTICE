@@ -319,6 +319,8 @@ class NashProfileSimulator:
             self.model.welfare_function,
             self.macro_cpc_hist,
             macro_region_names=self.macro_region_names,
+            model=self.model,
+            region_to_macro=self.region_to_macro,
         )
         frac = fraction_of_ensemble_above_threshold(
             temperature=datasets["global_temperature"],

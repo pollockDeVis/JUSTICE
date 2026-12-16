@@ -1934,6 +1934,8 @@ def run_momadps_policy(
         model.welfare_function,
         macro_consumption_history,
         macro_region_names=macro_region_names,
+        model=model,
+        region_to_macro=region_to_macro,
     )
 
     fraction_above_threshold = fraction_of_ensemble_above_threshold(

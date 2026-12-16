@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields
 from enum import Enum
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Union
 
 import numpy as np
 
@@ -73,6 +73,25 @@ def _name_keyed_rates(option, values) -> Optional[dict]:
             raise ValueError(f"{option}[{name!r}] = {value!r} is not a valid rate")
         rates[name] = rate
     return rates
+
+
+def _name_keyed_aversions(option, values) -> Optional[dict]:
+    """A per-region inequality aversion as {macro region name: float >= 0}, or None."""
+    aversions = _name_keyed_rates(option, values)
+    if aversions is not None:
+        for name, value in aversions.items():
+            if value < 0:
+                raise ValueError(f"{option}[{name!r}] = {value!r} must be >= 0")
+    return aversions
+
+
+# B5: the options of the decile welfare that have no default: a run that uses the
+# decile welfare must set each of them in its config.
+DECILE_OPTIONS_WITHOUT_DEFAULT = (
+    "damage_income_elasticity",
+    "damage_gain_income_elasticity",
+    "decile_floor_rebalancing",
+)
 
 
 def _by_region(option, values, macro_region_names) -> Optional[np.ndarray]:
@@ -131,6 +150,17 @@ class MomaOptions:
     # B1: pure rate of time preference per macro region, keyed by name (None: v1.1.0,
     # every region discounted with the welfare function's rate, 0.015)
     regional_time_preference: Optional[Mapping[str, float]] = None
+    # B5: inequality aversion over the income deciles within each macro region,
+    # keyed by name (None: v1.1.0, the macro mean consumption per capita; a region
+    # with 0 keeps that path too). With a positive value the options below apply;
+    # the three in DECILE_OPTIONS_WITHOUT_DEFAULT must then be set.
+    regional_inequality_aversion: Optional[Mapping[str, float]] = None
+    decile_shares_path: Optional[str] = None  # None: data/input/decile_shares_ssp2_ed57.csv
+    damage_income_elasticity: Optional[float] = None  # xi: damages by decile
+    damage_gain_income_elasticity: Optional[float] = None  # negative damages (gains)
+    abatement_income_elasticity: Union[str, float] = "budolfson"  # or a number
+    decile_consumption_floor: Optional[float] = 0.2733  # thousand USD; None: no floor
+    decile_floor_rebalancing: Optional[bool] = None  # RICE50x's rebalancing loop
 
     def __post_init__(self):
         StartMode(self.emission_control_start_mode)
@@ -142,6 +172,67 @@ class MomaOptions:
             self,
             "regional_time_preference",
             _name_keyed_rates("regional_time_preference", self.regional_time_preference),
+        )
+        object.__setattr__(
+            self,
+            "regional_inequality_aversion",
+            _name_keyed_aversions(
+                "regional_inequality_aversion", self.regional_inequality_aversion
+            ),
+        )
+        self._check_decile_options()
+
+    def _check_decile_options(self) -> None:
+        for name in ["damage_income_elasticity", "damage_gain_income_elasticity"]:
+            value = getattr(self, name)
+            if value is not None and not np.isfinite(float(value)):
+                raise ValueError(f"{name} = {value!r} is not a number")
+        abatement = self.abatement_income_elasticity
+        if isinstance(abatement, str):
+            if abatement != "budolfson":
+                raise ValueError(
+                    f'abatement_income_elasticity must be "budolfson" or a number, '
+                    f"got {abatement!r}"
+                )
+        elif not np.isfinite(float(abatement)):
+            raise ValueError(f"abatement_income_elasticity = {abatement!r}")
+        floor = self.decile_consumption_floor
+        if floor is not None and not float(floor) > 0:
+            raise ValueError(f"decile_consumption_floor = {floor!r} must be > 0 or null")
+        if self.decile_floor_rebalancing not in (None, True, False):
+            raise ValueError("decile_floor_rebalancing must be true or false")
+        if self.uses_deciles:
+            missing = [
+                name for name in DECILE_OPTIONS_WITHOUT_DEFAULT
+                if getattr(self, name) is None
+            ]
+            if missing:
+                raise ValueError(
+                    f"regional_inequality_aversion is set: set {missing} too "
+                    "(these options have no default)"
+                )
+
+    @property
+    def uses_deciles(self) -> bool:
+        """True if some macro region has a positive inequality aversion."""
+        aversion = self.regional_inequality_aversion
+        return aversion is not None and any(v > 0 for v in aversion.values())
+
+    def decile_settings(self):
+        """The settings of justice/welfare/decile_welfare.py from these options."""
+        from justice.welfare.decile_welfare import DecileSettings
+
+        return DecileSettings(
+            damage_income_elasticity=float(self.damage_income_elasticity),
+            damage_gain_income_elasticity=float(self.damage_gain_income_elasticity),
+            abatement_income_elasticity=self.abatement_income_elasticity,
+            consumption_floor=(
+                None
+                if self.decile_consumption_floor is None
+                else float(self.decile_consumption_floor)
+            ),
+            floor_rebalancing=bool(self.decile_floor_rebalancing),
+            shares_path=self.decile_shares_path,
         )
 
     @classmethod
@@ -196,24 +287,74 @@ class MomaOptions:
 
 
     def regional_welfare(
-        self, welfare_function, macro_consumption_per_capita, macro_region_names=None
+        self,
+        welfare_function,
+        macro_consumption_per_capita,
+        macro_region_names=None,
+        model=None,
+        region_to_macro=None,
     ):
         """The welfare of each macro region (the MOMA objectives).
 
         macro_region_names: the names of the macro regions in the order of the first
         axis of macro_consumption_per_capita; needed when an option is set per region.
+        model, region_to_macro: the JUSTICE model after the run and the macro region
+        of each of its regions; needed for the decile welfare (B5).
         """
         if self.regional_time_preference is None:
-            return welfare_function.calculate_spatially_disaggregated_welfare(
+            welfare = welfare_function.calculate_spatially_disaggregated_welfare(
                 macro_consumption_per_capita, utility=self.regional_utility
             )
-        return welfare_function.calculate_spatially_disaggregated_welfare(
-            macro_consumption_per_capita,
-            utility=self.regional_utility,
-            regional_time_preference=self.regional_time_preference_rates(
-                macro_region_names
-            ),
+        else:
+            welfare = welfare_function.calculate_spatially_disaggregated_welfare(
+                macro_consumption_per_capita,
+                utility=self.regional_utility,
+                regional_time_preference=self.regional_time_preference_rates(
+                    macro_region_names
+                ),
+            )
+        if not self.uses_deciles:
+            return welfare
+        return self._with_decile_welfare(
+            welfare, welfare_function, macro_region_names, model, region_to_macro
         )
+
+    def _with_decile_welfare(
+        self, welfare, welfare_function, macro_region_names, model, region_to_macro
+    ):
+        """welfare with the regions of positive inequality aversion replaced by
+        their welfare over income deciles (justice/welfare/decile_welfare.py)."""
+        from justice.welfare import decile_welfare
+
+        if model is None or region_to_macro is None:
+            raise ValueError(
+                "the decile welfare needs the model and region_to_macro at this site"
+            )
+        if welfare_function.risk_aversion != 0:
+            raise ValueError("the decile welfare takes the mean over SOWs: risk aversion 0")
+        aversion = _by_region(
+            "regional_inequality_aversion",
+            self.regional_inequality_aversion,
+            macro_region_names,
+        )
+        regions = [int(r) for r in np.flatnonzero(aversion > 0)]
+        deciles = decile_welfare.model_decile_consumption(model, self.decile_settings())
+        population = model.economy.population_array
+        ede = np.stack([
+            decile_welfare.equally_distributed_equivalent(
+                deciles.consumption, population, region_to_macro, r, aversion[r]
+            )
+            for r in regions
+        ])
+        rates = self.regional_time_preference_rates(macro_region_names)
+        values = welfare_function.calculate_welfare_of_equivalent_consumption(
+            ede,
+            utility=self.regional_utility,
+            regional_time_preference=None if rates is None else rates[regions],
+        )
+        welfare = np.array(welfare, dtype=float, copy=True)
+        welfare[regions] = values
+        return welfare
 
     def regional_time_preference_rates(self, macro_region_names) -> Optional[np.ndarray]:
         """The pure rate of time preference of each macro region, in the order of
@@ -225,6 +366,11 @@ class MomaOptions:
     def check_region_names(self, macro_region_names) -> None:
         """Raise if a per-region option misses a macro region or names an unknown one."""
         self.regional_time_preference_rates(macro_region_names)
+        _by_region(
+            "regional_inequality_aversion",
+            self.regional_inequality_aversion,
+            macro_region_names,
+        )
 
     def borg_seed(self, run_seed) -> Optional[int]:
         """The seed to give the Borg algorithm, or None to keep Borg's own seeding."""

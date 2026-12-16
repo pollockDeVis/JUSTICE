@@ -19,6 +19,7 @@ restructuring is done.
 | `justice/climate/` | FaIR 2.1.3 coupling, temperature downscaling | - | emissions -> temperature | [climate](../docs/model/climate.md) | core |
 | `justice/damage/kalkuhl.py` | Kalkuhl-Wenz damages | - | temperature -> damages | [damages](../docs/model/damages.md) | core |
 | `justice/welfare/social_welfare_function.py` | Welfare; regional welfare with linear or isoelastic utility and an optional time preference rate per region | - | consumption per capita -> welfare | [welfare](../docs/model/welfare.md) | core, MOMA |
+| `justice/welfare/decile_welfare.py` | Consumption by income decile within regions after a run (RICE50x shares), floor, EDE per macro region | - | model outputs -> decile consumption | [MOMA options](../docs/moma_options.md#inequality-within-regions-over-income-deciles-regional_inequality_aversion) | core, MOMA |
 | `justice/objectives/objective_functions.py` | Objectives of the optimizations | - | model outputs | [objectives](../docs/model/objectives.md) | core |
 | `config/` | Default parameters of the modules and welfare functions; model config | - | - | - | legacy |
 | `justice/util/data_loader.py`, `model_time.py`, `enumerations.py`, `regional_configuration.py` | Data loading, time horizon, enums, region maps | - | `data/input` | [regions](../docs/reference/regions.md) | legacy |
@@ -51,7 +52,7 @@ restructuring is done.
 | `justice/util/output_data_processor.py` | Re-evaluation of optimal policies (NU on 1001 members, `run_momadps_policy`) | - | archives -> outputs | - | legacy, MOMA |
 | `justice/util/visualizer.py` | Figures (6,400 lines) | - | outputs -> figures | - | legacy |
 | `justice/util/` (rest) | Regret, feature importance, archive processing, RICE50 converter | - | - | - | legacy |
-| `analysis/check_archive_direction.py`, `check_moma_input_scaling.py`, `pilot_epsilons.py` | Checks for the MOMA rerun | `uv run python analysis/<script>.py` | archives, model runs -> report | [MOMA options](../docs/moma_options.md) | MOMA |
+| `analysis/check_archive_direction.py`, `check_moma_input_scaling.py`, `pilot_epsilons.py`, `check_decile_floor.py` | Checks for the MOMA rerun | `uv run python analysis/<script>.py` | archives, model runs -> report | [MOMA options](../docs/moma_options.md) | MOMA |
 | `NU_reproduction.ipynb`, `MOMA_reproduction.ipynb` | Paper figures and tables | Jupyter | run outputs -> figures | - | legacy |
 
 ## Tests and tooling

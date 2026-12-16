@@ -31,6 +31,9 @@ Remove an entry when it is fixed. Budget: 100 lines.
   `analysis/moma_pipeline` instead.
 - Data files are in git (`data/input`, 77 MB; some test arrays through LFS);
   there is no hook against new ones yet.
+- `data/input/decile_shares_ssp2_ed57.csv` is RICE50x data (code GPL-3; the
+  terms of its data release are not checked): whether it may be published in
+  the JUSTICE repository is open (B5).
 
 ## Environment
 
