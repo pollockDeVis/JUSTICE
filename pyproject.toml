@@ -37,6 +37,7 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "ruff>=0.17",
+    "basedpyright>=1.40",
 ]
 docs = [
     "mkdocs==1.6.1",
@@ -70,6 +71,24 @@ packages = ["justice", "rl", "solvers", "analysis"]
 testpaths = ["tests"]
 # The tests import top-level modules such as run_optimization.
 pythonpath = ["."]
+
+[tool.basedpyright]
+# The core model first, as for ruff. The Python version is read from the uv
+# environment. Errors in the existing code are recorded in .basedpyright/baseline.json
+# and fixed in the restructure; any new error fails.
+include = [
+    "justice/__init__.py",
+    "justice/model.py",
+    "justice/abatement",
+    "justice/climate",
+    "justice/damage",
+    "justice/economy",
+    "justice/emissions",
+    "justice/objectives",
+    "justice/welfare",
+]
+typeCheckingMode = "standard"
+reportMissingTypeStubs = false
 
 [tool.ruff]
 # The target Python version is read from requires-python.
