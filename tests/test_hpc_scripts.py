@@ -19,7 +19,7 @@ import moma_sites
 
 HPC = moma_sites.REPO_ROOT / "analysis" / "hpc"
 SCRIPTS = ["driver.sh", "single_agent_array.sh", "status.sh", "smoke.sh", "mpi_test.sh",
-           "build_borg.sh", "preflight.sh", "setup_remote.sh"]
+           "build_borg.sh", "build_runtime.sh", "preflight.sh", "setup_remote.sh"]
 MODULE_DEFAULT = 'MODULES=${MOMA_MODULES-"2026 cpu openmpi"}'
 
 
@@ -31,11 +31,70 @@ def test_scripts_parse(script):
 
 @pytest.mark.skipif(shutil.which("shellcheck") is None, reason="no shellcheck")
 def test_shellcheck_is_clean():
-    subprocess.run(["shellcheck", *[str(HPC / s) for s in SCRIPTS]], check=True)
+    subprocess.run(["shellcheck", "-x", *[str(HPC / s) for s in [*SCRIPTS, "runtime.sh"]]],
+                   check=True, cwd=moma_sites.REPO_ROOT)
+
+
+JOB_SCRIPTS = ["driver.sh", "single_agent_array.sh", "smoke.sh", "mpi_test.sh"]
+
+
+@pytest.mark.parametrize("script", JOB_SCRIPTS)
+def test_every_job_runs_from_the_local_runtime(script):
+    text = (HPC / script).read_text()
+    assert 'source "$REPO/analysis/hpc/runtime.sh"' in text
+    assert text.index("runtime.sh") < text.index('cd "$REPO"')
+
+
+def _fake_runtime(repo):
+    """A runtime.tar with a python3.10 that prints its own path, and some code."""
+    build = repo / "build"
+    (build / "python" / "bin").mkdir(parents=True)
+    (build / "code").mkdir()
+    (build / "code" / "COMMIT").write_text("abc\n")
+    python = build / "python" / "bin" / "python3.10"
+    python.write_text("#!/bin/bash\necho \"$0\"\n")
+    python.chmod(0o755)
+    subprocess.run(["tar", "-cf", str(repo / "runtime.tar"), "-C", str(build),
+                    "python", "code"], check=True)
+    shutil.rmtree(build)
+
+
+def _source_runtime(repo, tmp, **env):
+    script = (f'REPO={repo}; PY=old; source {HPC / "runtime.sh"}; '
+              'echo "REPO=$REPO"; echo "PY=$PY"')
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True,
+                         env={"PATH": os.environ["PATH"], "TMPDIR": str(tmp), **env},
+                         check=True).stdout
+    return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+
+
+def test_runtime_unpacks_once_per_job_and_moves_repo_and_python(tmp_path):
+    repo, tmp = tmp_path / "copy", tmp_path / "job_tmp"
+    repo.mkdir(); tmp.mkdir()
+    _fake_runtime(repo)
+    first = _source_runtime(repo, tmp)
+    local = tmp / "moma_runtime"
+    assert first["REPO"] == str(local / "code")
+    assert first["PY"] == str(local / "python" / "bin" / "python3.10")
+    assert (local / "code" / "COMMIT").read_text() == "abc\n"
+    (local / "code" / "marker").write_text("kept")  # a second source reuses it
+    second = _source_runtime(repo, tmp)
+    assert second == first and (local / "code" / "marker").exists()
+
+
+def test_without_a_runtime_or_when_switched_off_nothing_changes(tmp_path):
+    repo, tmp = tmp_path / "copy", tmp_path / "job_tmp"
+    repo.mkdir(); tmp.mkdir()
+    assert _source_runtime(repo, tmp) == {"REPO": str(repo), "PY": "old"}
+    _fake_runtime(repo)
+    assert _source_runtime(repo, tmp, MOMA_LOCAL_RUNTIME="0") == {
+        "REPO": str(repo), "PY": "old"}
+    assert not (tmp / "moma_runtime").exists()
 
 
 @pytest.mark.parametrize("script", [s for s in SCRIPTS
-                                    if s not in ("status.sh", "build_borg.sh")])
+                                    if s not in ("status.sh", "build_borg.sh",
+                                                 "build_runtime.sh")])
 def test_every_job_loads_the_same_modules(script):
     """One module stack for the environment, Borg and every job: MPI libraries
     of different stacks are not compatible."""

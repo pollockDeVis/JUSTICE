@@ -50,6 +50,19 @@ for game in "$REPO"/analysis/games/*.json; do
     check "game file $(basename "$game")" "$PY" -m analysis.moma_pipeline seeds --game "$game"
 done
 
+# shellcheck disable=SC2329  # called through check
+check_runtime() {  # runtime.tar unpacks and runs the pipeline on its own
+    local dir
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/moma_preflight_XXXXXX") || return 1
+    tar -xf "$REPO/runtime.tar" -C "$dir" \
+        && (cd "$dir/code" && ../python/bin/python3.10 -m analysis.moma_pipeline seeds \
+            --game analysis/games/g0.json)
+    local rc=$?
+    rm -rf "$dir"
+    return "$rc"
+}
+check "runtime.tar unpacks and runs" check_runtime
+
 run="$RUNS/preflight_$(cat "$REPO/COMMIT" 2>/dev/null | cut -c1-12)_$$"
 check "prepilot of g0, 3 policies, 50 members ($run)" \
     "$PY" -m analysis.moma_pipeline prepilot --game analysis/games/g0.json \

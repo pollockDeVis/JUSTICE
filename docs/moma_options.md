@@ -513,13 +513,35 @@ shell, the scripts source `/etc/profile` first. Untested on DelftBlue so far:
 | Script | Does |
 |---|---|
 | `setup_remote.sh` | Run from a code copy on a login node (which has internet). uv (installed with `pip --user` if missing; cache on scratch), Python 3.10, `uv sync --frozen` with that Python (read timeout 300 s, 8 downloads at once, no Python downloads by uv), the Borg libraries with `build_borg.sh`, then `preflight.sh`. Python is the build uv itself would install (its download list is built in), but fetched with curl (resumes, retries; uv's mirror, then GitHub) and unpacked with tar into `/scratch/$USER/.local/python`: on DelftBlue on 2026-12-16 uv's own install, which downloads and unpacks in one stream, stalled past its 30 s read timeout four times. `MOMA_PYTHON` names another Python 3.10 instead. Prints the download speed and the time of `uv sync`. |
+| `build_runtime.sh <code> <python archive>` | Packs the jobs' runtime into `<code>/runtime.tar`: the Python 3.10 build with every locked package (no dev group, `uv export`) in its own site-packages, and the code without `.venv`, `tests`, `docs` and notebooks, bytecode compiled. Built in the login node's local `/tmp`, written to scratch as one file (1.1 GB, about 40,000 files inside). `setup_remote.sh` runs it after the Borg build. |
+| `runtime.sh` | Sourced by every job script before it changes into the code: unpacks `runtime.tar` once per job into `$TMPDIR/moma_runtime` (the node's local disk, removed with the job) and points `REPO` and `PY` there; MPI ranks and worker processes then start from local disk. The run folders stay on scratch. `MOMA_LOCAL_RUNTIME=0`, or no `runtime.tar`, leaves `REPO` and `PY` as they were. The jobs are single-node, so one copy per job serves every rank. |
 | `build_borg.sh <src> <build> [<code>]` | Compiles `libborg.so` (gcc), `libborgms.so` and `libborgmm.so` (mpicc) from the MM-Borg source as its makefile does (-O3, -shared -fPIC, -lm) into a build folder, records compilers, modules and source SHA-256 in `build_info.txt`, rebuilds only when a source changed, fails if `libborgmm.so` lacks `ms_max_time` or `output_frequency`, and copies the libraries into the code copy. The source is licensed and never goes into the repository. |
-| `preflight.sh` | Checks on a login node, no job needed: Python 3.10 in `.venv`, imports, `libmpi.so`, the three libraries and the two symbols, the serial Borg direction test, every game file, a 3-policy prepilot of g0, and `sbatch --test-only` of every job script (wrong account, partition or memory line). Exits with the number of failed checks. |
+| `preflight.sh` | Checks on a login node, no job needed: Python 3.10 in `.venv`, imports, `libmpi.so`, the three libraries and the two symbols, the serial Borg direction test, every game file, that `runtime.tar` unpacks and runs the pipeline on its own, a 3-policy prepilot of g0, and `sbatch --test-only` of every job script (wrong account, partition or memory line). Exits with the number of failed checks. |
 | `mpi_test.sh [game]` | 13 cores, about 20 minutes: `driver.sh` and then the 15 tasks of `single_agent_array.sh`, one after the other, on the game shrunk (the first 5 climate members, two islands, 200 evaluations per island, 100 for the single-agent runs) in `mpi_test_<game>_<job>`. If `candidates` needs a decision, it takes five rows spread over the front with `--rows` and resumes the driver. `SEEDING=1` adds the seeding check (three pilots, seeds 42, 42, 43). Ends with `MPI TEST PASSED` or `MPI TEST FAILED`. |
 | `smoke.sh [game]` | `prepilot` and a pilot in a fresh run folder `smoke_<game>_<job>`, with Borg's own limit (0.1 h) and the evaluation log; prints the exported Borg symbols and the number of evaluations in the time, then runs `epsilons`. The throughput measurement for the walltimes. |
 | `driver.sh <game>` | One node, 61 ranks: every stage of the game in order, `pilot` and `joint` under `mpirun`, the rest serially (`payoff` with 60 workers). `--requeue`; resubmitting resumes at the first unfinished stage. Stops at the first failure, and at `candidates` with exit code 3. Runs `reevaluate` only if the code copy has it. |
 | `single_agent_array.sh <game>` | The 15 single-agent runs as an array (`0-14%5`; task i: profile i // 5, region i % 5), submitted with `--dependency=afterok:<driver job>` and `--kill-on-invalid-dep=yes`. The task that finds all 15 runs done runs `verdict` and `bundle` (a `mkdir` lock makes it one task). |
 | `status.sh [game ...]` | `STATUS` of every game, flagged when a stage failed or needs a decision, then `squeue` and the jobs of the last three days. |
+
+Why the jobs run from local disk. Measured on DelftBlue on 2026-12-16 (job
+2004375, `mpi_test.sh`, node cmp219, the environment in `.venv` on `/scratch`,
+BeeGFS): every stage took 4.5 to 5.5 minutes, the trivial ones (`epsilons`,
+`reference`) included; the stage processes waited in the BeeGFS client
+(`SocketTk_poll`) at 0.2% CPU, reading one library or `.pyc` file after another.
+The node kept about 0.1 GB of the job's files in its page cache, with 241 GB
+free. On the same node, `import numpy, pandas, scipy.stats, scipy.optimize` took
+more than 150 s, then 72 s, 7 s and 1 to 2 s in four runs in a row; the loaded
+modules made no difference (one folder in `LD_LIBRARY_PATH`). On the login node,
+unpacking the Python build (thousands of small files) onto scratch took 148 s;
+its download took 0.7 s. The environment is 1.2 GB in 32,424 files, so a process
+that touches a few thousand of them waits minutes; one archive read does not.
+The payoff table of that job ran at 12 profiles per second with 12 workers and
+5 members, worker start-up included.
+
+With the local runtime, the same `mpi_test.sh` rehearsal in the cloud workspace
+(7 ranks, `TMPDIR` set, `runtime.tar` built by `setup_remote.sh`) unpacked it in
+1 s, ran every rank and worker from it and passed in 1,098 s; it wrote nothing
+into the local copy but 9 bytecode files, and every output into the run folder.
 
 The order on the cluster: a code copy per commit under
 `/scratch/$USER/code/JUSTICE-<sha>` with a `COMMIT` file (no `.git`; the

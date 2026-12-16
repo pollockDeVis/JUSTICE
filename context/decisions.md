@@ -62,6 +62,12 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   results come back by rsync into that folder, not into the repository
   (user). `mpi_test.sh` runs before the first long job, so that a bug shows
   after one short queue wait.
+- 2026-12-16: the jobs run Python, packages and code from the node's local
+  disk, unpacked once per job from one `runtime.tar` per code copy: on
+  DelftBlue every Python process that read the environment from `/scratch`
+  waited minutes on BeeGFS (measured: 4.5 to 5.5 minutes per stage; the
+  node caches almost nothing of it). Run folders stay on scratch
+  ([docs](../docs/moma_options.md#on-the-cluster)).
 - 2026-12-16: the `payoff` stage sorts the payoff table by profile, so the
   equilibria in `pareto_nash.csv` are numbered the same for the same inputs;
   without a uniform profile among the undominated equilibria, focal profile 0

@@ -27,7 +27,8 @@ Last updated: 2026-12-16.
   - [x] fix 9: the model after a reset starts from the state of a new model.
   - [x] DelftBlue tooling: `setup_remote.sh`, `build_borg.sh`,
     `preflight.sh`, `mpi_test.sh`, `analysis/check_seeding.py`,
-    `candidates --rows`; `moma_hpc/hpc.sh` outside git.
+    `candidates --rows`; `moma_hpc/hpc.sh` outside git; Python 3.10 by
+    curl and tar; jobs run from a local runtime (`runtime.tar`).
   Launches on DelftBlue by Saturday 19 December.
 - [ ] On DelftBlue: `hpc.sh connect`, `push-borg`, `deploy` (preflight), then
   `mpi_test.sh` with `SEEDING=1`, the smoke job, then `launch g0`.

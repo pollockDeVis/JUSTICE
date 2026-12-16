@@ -92,5 +92,14 @@ start=$(date +%s)
 uv sync --frozen --python "$PYTHON"
 echo "uv sync took $(( $(date +%s) - start )) s"
 bash analysis/hpc/build_borg.sh "$BORG_SRC" "$BORG_BUILD" "$REPO"
+
+# The jobs' runtime: Python, packages and code in one file (build_runtime.sh).
+stem=$(basename "$(dirname "$(dirname "$(dirname "$PYTHON")")")")
+if [ -f "$PY_HOME/downloads/$stem.tar.gz" ]; then
+    bash analysis/hpc/build_runtime.sh "$REPO" "$PY_HOME/downloads/$stem.tar.gz"
+else
+    echo "no Python archive for $PYTHON: no runtime.tar, the jobs read the"
+    echo "environment from scratch (slow); unset MOMA_PYTHON to get one"
+fi
 mkdir -p "/scratch/$USER/logs"
 MOMA_MODULES="" bash analysis/hpc/preflight.sh

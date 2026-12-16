@@ -51,6 +51,9 @@ if [ -n "$MODULES" ]; then
     for m in $MODULES; do module load "$m"; done
 fi
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+# Python, packages and code from the node's local disk (one archive read)
+# shellcheck source=analysis/hpc/runtime.sh
+source "$REPO/analysis/hpc/runtime.sh"
 cd "$REPO" || exit 1
 set -o pipefail
 mkdir -p "$TEST/games"

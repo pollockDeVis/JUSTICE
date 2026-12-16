@@ -18,7 +18,9 @@ done. Budget: 100 lines.
    (`analysis/hpc/`, B4: driver with `--requeue` that skips finished stages,
    the single-agent array with a dependency). Left:
    - `mpi_test.sh` on DelftBlue (13 cores, about 20 minutes): every stage of
-     g0, shrunk, through the production scripts;
+     g0, shrunk, through the production scripts. First run (job 2004375):
+     every stage worked up to `equilibria`, but took 4.5 to 5.5 minutes
+     (environment read from BeeGFS); again with the local runtime;
    - the smoke job (`analysis/hpc/smoke.sh`): modules, memory, `mpirun` or
      `srun`, throughput; then the walltimes;
    - `nm -D libborgmm.so` on the cluster: the source exports
@@ -54,6 +56,26 @@ done. Budget: 100 lines.
 7. **Timeline**: several experiments launched by Saturday 19 December 2026,
    the last day before the Christmas break (user), analysed after it;
    submission in January 2027.
+
+## Working on DelftBlue (learned 2026-12-16)
+
+- The agent cannot reach DelftBlue (no route from the Mac VM or the cloud
+  workspace). Palok runs `moma_hpc/hpc.sh` on his Mac; every call is logged
+  in `moma_hpc/logs/`, which the agent reads through the connected folder.
+  Diagnostics go there as scripts (`./hpc.sh run <script>`).
+- Only committed code reaches the cluster (`git archive` of `moma-rerun`, one
+  copy per commit); the Mac clone stays on `fixes-v1.2`, so nothing may
+  depend on its working tree.
+- BeeGFS (`/scratch`, `/home`) is slow per file (tens of ms) and the compute
+  nodes cache almost none of it: never run Python from an environment on
+  scratch; jobs use the local runtime (`runtime.tar`, `runtime.sh`).
+- uv's own Python install stalls on scratch; `setup_remote.sh` uses curl and
+  tar. Login-node internet is fast (43 MB/s).
+- Never edit a script while bash runs it (bash reads it as it goes): the
+  code copies on the cluster are never changed for that reason.
+- A stand-in cluster in the cloud workspace (sshd, fake `sbatch`) tests
+  `hpc.sh`, but not the file system or SLURM itself: only `mpi_test.sh` on
+  DelftBlue does.
 
 ## Open questions
 
