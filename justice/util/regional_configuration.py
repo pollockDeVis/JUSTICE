@@ -179,6 +179,50 @@ def build_macro_region_mapping(
     return region_to_macro, macro_region_names
 
 
+def build_macro_region_country_map(
+    r5_json_path: Path,
+    rice50_json_path: Path,
+) -> dict[str, list[str]]:
+    """
+    Map each macro-region to the ISO3 codes of its countries, through the JUSTICE regions.
+
+    The model assigns each JUSTICE (RICE50+) region as a whole to one macro-region with
+    `build_macro_region_mapping`. Some JUSTICE regions contain countries that the
+    country-level R5 definition places in another macro-region (New Zealand, Guam and
+    Puerto Rico). This function returns the country lists that follow the model's
+    assignment, so that maps and tables match the aggregation used in the optimization.
+
+    Parameters
+    ----------
+    r5_json_path:
+        Path to `R5_regions.json`.
+    rice50_json_path:
+        Path to `rice50_regions_dict.json`.
+
+    Returns
+    -------
+    dict
+        Macro-region name -> list of ISO3 country codes, in the macro-region order of
+        `R5_regions.json`.
+    """
+    with open(rice50_json_path) as f:
+        region_to_countries = json.load(f)
+
+    region_list = list(region_to_countries.keys())
+    region_to_macro, macro_region_names = build_macro_region_mapping(
+        region_list=region_list,
+        r5_json_path=r5_json_path,
+        rice50_json_path=rice50_json_path,
+    )
+
+    country_map = {name: [] for name in macro_region_names}
+    for region_idx, region_name in enumerate(region_list):
+        macro_name = macro_region_names[region_to_macro[region_idx]]
+        country_map[macro_name].extend(region_to_countries[region_name])
+
+    return country_map
+
+
 def aggregate_by_macro_region(
     data: np.ndarray,
     region_to_macro: np.ndarray,

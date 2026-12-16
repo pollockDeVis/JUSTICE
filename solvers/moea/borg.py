@@ -171,7 +171,7 @@ class Configuration:
         """Sets the pseudo-random number generator seed."""
         Configuration.check()
 
-        if value:
+        if value is not None:  # a seed of 0 is a seed, not "pick one"
             Configuration.libborg.BORG_Random_seed(c_ulong(value))
         else:
             Configuration.libborg.BORG_Random_seed(

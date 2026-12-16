@@ -37,6 +37,7 @@ from ema_workbench.em_framework.optimization import (
     EpsNSGAII,
 )
 
+from justice.util.moma_options import MomaOptions
 from justice.util.EMA_model_wrapper import (
     model_wrapper_emodps,
     model_wrapper_momadps,
@@ -59,6 +60,7 @@ from solvers.moea.borg_platypus_adapter import (
     _ArchiveView,
     _AlgorithmStub,
     _create_intermediate_archives,
+    objective_signs_from_outcomes,
 )
 from platypus import Solution
 
@@ -80,10 +82,61 @@ def _mpi_rank() -> int:
     return 0
 
 
+def _mpi_size() -> Optional[int]:
+    """Number of MPI/Slurm ranks if known, else None."""
+    for key in ("OMPI_COMM_WORLD_SIZE", "PMI_SIZE", "SLURM_NTASKS", "MPI_SIZE"):
+        val = os.environ.get(key)
+        if val is not None:
+            try:
+                return int(val)
+            except ValueError:
+                pass
+    return None
+
+
+BORG_SEEDS_FILE = "borg_seeds.json"
+
+
+def _seed_borg_for_rank(base_seed: int, runtime_dir: Optional[str]) -> int:
+    """Seed this rank's Borg library with base_seed + MPI rank.
+
+    Every rank seeds its own copy of the parallel library, so the islands differ
+    and a run with the same seed and rank layout is reproducible. Called after
+    Configuration.startMPI and right before solveMPI, so the MPI startup cannot
+    overwrite it. Rank 0 records the seeds in runtime_dir/borg_seeds.json."""
+    from solvers.moea.borg import Configuration
+
+    rank = _mpi_rank()
+    rank_seed = int(base_seed) + rank
+    Configuration.seed(rank_seed)
+    if rank == 0 and runtime_dir:
+        size = _mpi_size()
+        record = {
+            "base_seed": int(base_seed),
+            "rule": "base_seed + MPI rank",
+            "n_ranks": size,
+            "seeds": None if size is None else [int(base_seed) + r for r in range(size)],
+        }
+        with open(os.path.join(runtime_dir, BORG_SEEDS_FILE), "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=2)
+    return rank_seed
+
+
+def _borg_algorithm_kwargs(algorithm_class, moma_options: MomaOptions, seed) -> dict:
+    """Extra optimize() arguments for a MOMA run: the Borg seed, if opted in."""
+    borg_seed = moma_options.borg_seed(seed)
+    if borg_seed is not None and algorithm_class in (MSBorgMOEA, MMBorgMOEA):
+        return {"seed": borg_seed}
+    return {}
+
+
 class MSBorgMOEA(BorgMOEA):
     """Master–Slave Borg (islands = 1)."""
 
-    def __init__(self, problem, epsilons, population_size=None, **kwargs):
+    def __init__(self, problem, epsilons, population_size=None, seed=None, **kwargs):
+        # seed: None keeps Borg's own seeding (v1.1.0); otherwise every rank is
+        # seeded with seed + MPI rank (see _seed_borg_for_rank)
+        self.borg_seed = seed
         super().__init__(
             problem,
             epsilons,
@@ -91,7 +144,7 @@ class MSBorgMOEA(BorgMOEA):
             # borg_library_path="./libborgms.so",  # NOTE: For mac, use "./libborg.dylib", for linux use "./libborgms.so"
             borg_library_path=os.path.join(_dir, "solvers", "moea", "libborgms.so"),
             solve_settings={},
-            seed=None,  # keep Borg's internal RNG
+            seed=None,  # the serial seeding of BorgMOEA does not apply to MPI runs
             direct_evaluation=True,  # use the evaluation function registered in context
             **kwargs,
         )
@@ -117,6 +170,8 @@ class MSBorgMOEA(BorgMOEA):
 
         try:
             Configuration.startMPI()
+            if self.borg_seed is not None:
+                _seed_borg_for_rank(self.borg_seed, os.environ.get("BORG_RUNTIME_DIR"))
             borg_result = borg.solveMPI(
                 islands=1,
                 maxEvaluations=int(max_evaluations),
@@ -130,7 +185,7 @@ class MSBorgMOEA(BorgMOEA):
             for s_borg in borg_result:
                 sol = Solution(self.problem)
                 sol.variables = list(s_borg.getVariables())
-                sol.objectives = list(s_borg.getObjectives())
+                sol.objectives = self._to_natural(s_borg.getObjectives())
                 if nconstr:
                     sol.constraints = list(s_borg.getConstraints())
                 self.result.append(sol)
@@ -149,8 +204,11 @@ class MSBorgMOEA(BorgMOEA):
 class MMBorgMOEA(BorgMOEA):
     """Multi-Master Borg (requires islands*(workers+1)+1 MPI ranks)."""
 
-    def __init__(self, problem, epsilons, population_size=None, **kwargs):
+    def __init__(self, problem, epsilons, population_size=None, seed=None, **kwargs):
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
+        # seed: None keeps Borg's own seeding (v1.1.0); otherwise every rank is
+        # seeded with seed + MPI rank (see _seed_borg_for_rank)
+        self.borg_seed = seed
         super().__init__(
             problem,
             epsilons,
@@ -197,6 +255,8 @@ class MMBorgMOEA(BorgMOEA):
 
         try:
             Configuration.startMPI()
+            if self.borg_seed is not None:
+                _seed_borg_for_rank(self.borg_seed, runtime_dir)
             borg_result = borg.solveMPI(
                 islands=self._islands,
                 maxEvaluations=int(max_evaluations),
@@ -210,7 +270,7 @@ class MMBorgMOEA(BorgMOEA):
             for s_borg in borg_result:
                 sol = Solution(self.problem)
                 sol.variables = list(s_borg.getVariables())
-                sol.objectives = list(s_borg.getObjectives())
+                sol.objectives = self._to_natural(s_borg.getObjectives())
                 if nconstr:
                     sol.constraints = list(s_borg.getConstraints())
                 self.result.append(sol)
@@ -404,7 +464,13 @@ def run_optimization_adaptive(
             outcome.name for outcome in model.outcomes
         ]
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
-        _create_intermediate_archives(directory_name, filename, islands, header)
+        _create_intermediate_archives(
+            directory_name,
+            filename,
+            islands,
+            header,
+            objective_signs=objective_signs_from_outcomes(model.outcomes),
+        )
 
     return results
 
@@ -448,6 +514,8 @@ def run_optimization_momadps(
     max_temperature_change = config["max_temperature_change"]
     consumption_min = config["consumption_min"]
     consumption_max = config["consumption_max"]
+    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
+    moma_options = MomaOptions.from_config(config)
 
     model = Model("JUSTICE", function=model_wrapper_momadps)
 
@@ -504,6 +572,7 @@ def run_optimization_momadps(
         Constant("max_temperature_change", max_temperature_change),
         Constant("consumption_min", consumption_min),
         Constant("consumption_max", consumption_max),
+        Constant("moma_options", moma_options.to_dict()),
     ]
 
     model.uncertainties = [CategoricalParameter("ssp_rcp_scenario", tuple(range(8)))]
@@ -631,6 +700,7 @@ def run_optimization_momadps(
             convergence=convergence,
             population_size=population_size,
             algorithm=algorithm_class,
+            **_borg_algorithm_kwargs(algorithm_class, moma_options, seed),
         )
 
     if (
@@ -640,7 +710,13 @@ def run_optimization_momadps(
     ):
         header = lever_names + outcome_names
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
-        _create_intermediate_archives(directory_name, filename, islands, header)
+        _create_intermediate_archives(
+            directory_name,
+            filename,
+            islands,
+            header,
+            objective_signs=objective_signs_from_outcomes(model.outcomes),
+        )
 
     return results
 
@@ -711,6 +787,8 @@ def run_single_agent_momadps(
     max_temperature_change = config["max_temperature_change"]
     consumption_min = config["consumption_min"]
     consumption_max = config["consumption_max"]
+    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
+    moma_options = MomaOptions.from_config(config)
 
     data_loader = DataLoader()
     region_list = data_loader.REGION_LIST
@@ -795,6 +873,7 @@ def run_single_agent_momadps(
         Constant("max_temperature_change", max_temperature_change),
         Constant("consumption_min", consumption_min),
         Constant("consumption_max", consumption_max),
+        Constant("moma_options", moma_options.to_dict()),
         Constant("variable_macro_index", variable_macro_index),
         Constant("fixed_centers", fixed_centers.tolist()),
         Constant("fixed_radii", fixed_radii.tolist()),
@@ -887,6 +966,7 @@ def run_single_agent_momadps(
             convergence=convergence,
             population_size=population_size,
             algorithm=algorithm_class,
+            **_borg_algorithm_kwargs(algorithm_class, moma_options, seed),
         )
 
     if (
@@ -896,7 +976,13 @@ def run_single_agent_momadps(
     ):
         header = lever_names + outcome_names
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
-        _create_intermediate_archives(directory_name, filename, islands, header)
+        _create_intermediate_archives(
+            directory_name,
+            filename,
+            islands,
+            header,
+            objective_signs=objective_signs_from_outcomes(model.outcomes),
+        )
 
     return results
 
@@ -942,6 +1028,8 @@ def setup_model_from_config(config_path, mapping_base_path="data/input"):
     max_temperature_change = config["max_temperature_change"]
     consumption_min = config["consumption_min"]
     consumption_max = config["consumption_max"]
+    # Opt-in behavior changes for MOMA (justice/util/moma_options.py)
+    moma_options = MomaOptions.from_config(config)
 
     model = Model("JUSTICE", function=model_wrapper_momadps)
 
@@ -996,6 +1084,7 @@ def setup_model_from_config(config_path, mapping_base_path="data/input"):
         Constant("max_temperature_change", max_temperature_change),
         Constant("consumption_min", consumption_min),
         Constant("consumption_max", consumption_max),
+        Constant("moma_options", moma_options.to_dict()),
     ]
 
     model.uncertainties = [CategoricalParameter("ssp_rcp_scenario", tuple(range(8)))]

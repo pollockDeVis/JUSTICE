@@ -22,15 +22,58 @@ def calculate_hypervolume(maxima, generation):
     return _hypervolume.hv.hypervolume(generation, maxima)
 
 
-def transform_data(data, scaler, direction_of_optimization=[]):
+def _check_directions(direction_of_optimization, n_objectives):
+    if not direction_of_optimization:
+        return
+    if len(direction_of_optimization) != n_objectives:
+        raise ValueError(
+            f"{len(direction_of_optimization)} directions for {n_objectives} objectives"
+        )
+    unknown = set(direction_of_optimization) - {"min", "max"}
+    if unknown:
+        raise ValueError(f"Unknown directions: {sorted(unknown)}")
 
-    # scale data
+
+def transform_data(data, scaler, direction_of_optimization=[]):
+    """Scale the objectives with the scaler and turn them into minimization.
+
+    DEAP's hypervolume assumes that every objective is minimized, so a maximized
+    objective becomes 1 - its scaled value. Before this was applied (MOMA known
+    issue 5), maximized objectives were treated as minimized. Minimized objectives
+    are only scaled, so problems that minimize everything (such as NU) are
+    unchanged."""
     transformed_data = scaler.transform(data)
-    # Handle Directions # NOTE: This is not needed. The hypervolume calculation is already taking care of this
-    # for i, direction in enumerate(direction_of_optimization):
-    #     if direction == "max":
-    #         transformed_data[:, i] = 1 - transformed_data[:, i]
+    _check_directions(direction_of_optimization, transformed_data.shape[1])
+    for i, direction in enumerate(direction_of_optimization):
+        if direction == "max":
+            transformed_data[:, i] = 1 - transformed_data[:, i]
     return transformed_data
+
+
+def objective_bounds_from_archives(
+    list_of_objectives: List[str],
+    input_data_path: Union[str, Path],
+    file_names: List[str],
+    extra_frames: Tuple[pd.DataFrame, ...] = (),
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Lower and upper bounds of each objective over all checkpoints of the given
+    archives (for example all islands of a run), and over any extra frames (such
+    as the reference set), for calculate_hypervolume_from_archives'
+    normalization_bounds.
+
+    Bounds fitted on the reference set alone leave most island solutions outside
+    the box (MOMA known issue 5); bounds over all archives keep every solution in."""
+    n_objectives = len(list_of_objectives)
+    frames = []
+    for file_name in file_names:
+        _, generations = load_archives(
+            list_of_objectives=list_of_objectives, data_path=input_data_path,
+            file_name=file_name,
+        )
+        frames.extend(g.values for g in generations)
+    frames.extend(f.iloc[:, -n_objectives:].values for f in extra_frames)
+    values = np.vstack(frames).astype(float)
+    return values.min(axis=0), values.max(axis=0)
 
 
 def load_archives(
@@ -252,8 +295,21 @@ def calculate_hypervolume_from_archives(
     global_reference_set_path=None,
     global_reference_set_file=None,
     pool=None,
+    normalization_bounds=None,
+    reference_point=None,
 ):
+    """Hypervolume of every checkpoint of one archive file.
 
+    The objectives are scaled to [0, 1] and maximized objectives are turned into
+    minimization (1 - scaled value), as DEAP assumes minimization.
+
+    Normalization: by default (as in v1.1.0) a min-max scaler fitted on the global
+    reference set (global_reference_set=True) or on all checkpoints of this
+    archive, with the reference point at the worst scaled value of that set.
+    normalization_bounds=(lower, upper), in the units of the objectives, fixes the
+    box instead (see objective_bounds_from_archives); the reference point is then
+    its worst corner, 1 in every objective. reference_point overrides either.
+    """
     archives, list_of_archives = load_archives(
         list_of_objectives=list_of_objectives,
         data_path=input_data_path,
@@ -265,8 +321,19 @@ def calculate_hypervolume_from_archives(
     print("list_of_archives: ", list_of_archives.shape)
 
     scaler = MinMaxScaler()
+    n_objectives = len(list_of_objectives)
+    _check_directions(direction_of_optimization, n_objectives)
 
-    if global_reference_set:
+    if normalization_bounds is not None:
+        lower, upper = (np.asarray(b, dtype=float) for b in normalization_bounds)
+        if lower.shape != (n_objectives,) or upper.shape != (n_objectives,):
+            raise ValueError("normalization_bounds must hold one value per objective")
+        if np.any(upper <= lower):
+            raise ValueError("every upper bound must be above its lower bound")
+        scaler.fit(np.vstack([lower, upper]))
+        reference_set = np.ones((1, n_objectives))  # the worst corner of the box
+
+    elif global_reference_set:
         # Throw an error if the path and file are not provided
         assert (
             global_reference_set_path is not None
@@ -299,7 +366,11 @@ def calculate_hypervolume_from_archives(
     # Print the type of reference_set
     print("type of reference_set", type(reference_set))
 
-    maxima = np.max(reference_set, axis=0)
+    maxima = (
+        np.max(reference_set, axis=0)
+        if reference_point is None
+        else np.asarray(reference_point, dtype=float)
+    )
 
     nfes = list(archives.keys())
 
@@ -315,13 +386,14 @@ def calculate_hypervolume_from_archives(
         transform_data(
             ((archives[key]).iloc[:, -(len(list_of_objectives)) :]).values,
             scaler,
-            # direction_of_optimization, # This is not needed. The hypervolume calculation is already taking care of this
+            direction_of_optimization,
         )
         for key in nfes
         if key != 0
     ]
     print("Computing hypervolume for ", file_name)
-    hv_results = pool.map(partial(calculate_hypervolume, maxima), nfe_archives)
+    mapper = map if pool is None else pool.map
+    hv_results = list(mapper(partial(calculate_hypervolume, maxima), nfe_archives))
 
     scores.append(pd.DataFrame.from_dict(dict(nfe=nfes, hypervolume=hv_results)))
 

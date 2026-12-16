@@ -30,6 +30,41 @@ _EMA_CONTEXT: Dict[str, Any] = {
 }
 
 
+def _direction_value(direction) -> Optional[int]:
+    """Return 1 for maximize, -1 for minimize, 0 for info, from an EMA kind or a
+    Platypus direction (enum or int)."""
+    value = getattr(direction, "value", direction)
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def objective_signs_from_outcomes(outcomes) -> List[float]:
+    """
+    Sign per objective that turns it into a minimization objective for Borg.
+
+    The Borg C library minimizes every objective. Outcomes declared as MAXIMIZE get
+    sign -1.0 (Borg sees the negated value), all others +1.0. INFO outcomes are
+    skipped because EMA does not pass them to the optimizer.
+    """
+    signs = []
+    for outcome in outcomes:
+        kind = _direction_value(getattr(outcome, "kind", None))
+        if kind == 0:
+            continue
+        signs.append(-1.0 if kind == 1 else 1.0)
+    return signs
+
+
+def objective_signs_from_problem(problem) -> List[float]:
+    """Same as `objective_signs_from_outcomes`, from Platypus `problem.directions`."""
+    directions = getattr(problem, "directions", None)
+    if directions is None:
+        return [1.0] * int(getattr(problem, "nobjs", 0))
+    return [-1.0 if _direction_value(d) == 1 else 1.0 for d in directions]
+
+
 def _write_block_csv(header, rows, target_dir, nfe):
     if not rows:
         return
@@ -41,7 +76,24 @@ def _write_block_csv(header, rows, target_dir, nfe):
         writer.writerows(rows)
 
 
-def _process_runtime_file(runtime_path, header, island_dir):
+def _restore_objective_columns(values, header, objective_signs):
+    """Undo the Borg sign flip on the objective columns of one runtime row.
+
+    Runtime rows hold the variables followed by the objectives, in the order of
+    `header` (lever names then outcome names)."""
+    if not objective_signs:
+        return values
+    n_objs = len(objective_signs)
+    start = len(header) - n_objs
+    restored = list(values)
+    for k, sign in enumerate(objective_signs):
+        idx = start + k
+        if sign != 1.0 and idx < len(restored):
+            restored[idx] = repr(float(restored[idx]) * sign)
+    return restored
+
+
+def _process_runtime_file(runtime_path, header, island_dir, objective_signs=None):
     if not os.path.exists(runtime_path):
         return
 
@@ -78,7 +130,7 @@ def _process_runtime_file(runtime_path, header, island_dir):
             if current_nfe is None:
                 continue
 
-            rows.append(line.split())
+            rows.append(_restore_objective_columns(line.split(), header, objective_signs))
 
     if current_nfe is not None and rows:
         _write_block_csv(header, rows, island_dir, current_nfe)
@@ -123,14 +175,21 @@ def _extract_latest_csv_from_tar(tar_path):
     return None
 
 
-def _create_intermediate_archives(directory_name, filename, islands, header):
+def _create_intermediate_archives(
+    directory_name, filename, islands, header, objective_signs=None
+):
+    """Convert the per-island Borg runtime files into CSV snapshots and zip them.
+
+    `objective_signs` (from `objective_signs_from_outcomes`) undoes the sign flip
+    for maximized objectives, so the CSVs hold the objectives as the model
+    returned them."""
     if header is None:
         return
     intermediate_root = os.path.join(directory_name, "mm_intermediate")
     for idx in range(islands):
         runtime_path = os.path.join(directory_name, f"mm_{idx}.runtime")
         island_dir = os.path.join(intermediate_root, f"mm_{idx}")
-        _process_runtime_file(runtime_path, header, island_dir)
+        _process_runtime_file(runtime_path, header, island_dir, objective_signs)
     if not os.path.isdir(intermediate_root):
         return
     zip_path = os.path.join(directory_name, "mm_intermediate.zip")
@@ -291,6 +350,14 @@ class BorgMOEA(Algorithm):
         if self.reference is None:
             self.reference = _EMA_CONTEXT.get("reference")
 
+        # Borg minimizes every objective. Negate the maximized ones before Borg
+        # sees them and negate them back in every result (see _to_natural).
+        model_outcomes = getattr(_EMA_CONTEXT.get("model"), "outcomes", None)
+        signs = objective_signs_from_outcomes(model_outcomes) if model_outcomes else []
+        if len(signs) != int(getattr(problem, "nobjs", len(signs))):
+            signs = objective_signs_from_problem(problem)
+        self._objective_signs: List[float] = signs
+
         # Initialize result tracking (list of Platypus solutions)
         self.result: List[Solution] = []
         self.nfe = 0
@@ -394,6 +461,15 @@ class BorgMOEA(Algorithm):
             return objectives
 
     # ------------------------------------------------------------------
+    def _to_borg(self, objectives: List[float]) -> List[float]:
+        """Objectives as the model returns them -> objectives Borg minimizes."""
+        return [float(v) * s for v, s in zip(objectives, self._objective_signs)]
+
+    def _to_natural(self, objectives) -> List[float]:
+        """Objectives from Borg -> objectives as the model returns them."""
+        return [float(v) * s for v, s in zip(objectives, self._objective_signs)]
+
+    # ------------------------------------------------------------------
     def _make_callback(self):
         """
         Build the evaluation function Borg will call. If `direct_evaluation` is set,
@@ -426,9 +502,15 @@ class BorgMOEA(Algorithm):
                     casted_vars.append(v)
 
             if direct:
-                return self._evaluate_directly(casted_vars)
+                out = self._evaluate_directly(casted_vars)
             else:
-                return self._evaluate_with_problem(casted_vars)
+                out = self._evaluate_with_problem(casted_vars)
+
+            # Borg minimizes: flip the maximized objectives
+            if isinstance(out, tuple):
+                objectives, constraints = out
+                return (self._to_borg(objectives), constraints)
+            return self._to_borg(out)
 
         return cb
 
@@ -450,7 +532,10 @@ class BorgMOEA(Algorithm):
         """
         Serial run for Borg (no MPI). Converts results to Platypus Solution objects.
         """
-        from borg import Borg, Configuration
+        try:
+            from solvers.moea.borg import Borg, Configuration
+        except ImportError:  # running from inside solvers/moea
+            from borg import Borg, Configuration
 
         if self.borg_library_path:
             Configuration.setBorgLibrary(self.borg_library_path)
@@ -479,7 +564,7 @@ class BorgMOEA(Algorithm):
             for s_borg in borg_result:
                 sol = Solution(self.problem)
                 sol.variables = list(s_borg.getVariables())
-                sol.objectives = list(s_borg.getObjectives())
+                sol.objectives = self._to_natural(s_borg.getObjectives())
                 if nconstr:
                     sol.constraints = list(s_borg.getConstraints())
                 self.result.append(sol)

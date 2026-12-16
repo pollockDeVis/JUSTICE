@@ -1,0 +1,452 @@
+{
+  "reference": "JUSTICE v1.1.0",
+  "commit": "553ef65aafceda6dcc29df5ff8498228a2271102",
+  "reference_environment": "Linux-x86_64-numpy1.24.3-avx512",
+  "environments": {
+    "Linux-aarch64-numpy1.24.3": {
+      "recorded": "2026-12-16T01:02:31",
+      "source": "git archive of v1.1.0, checked file by file",
+      "versions": {
+        "python": "3.10.12",
+        "numpy": "1.24.3",
+        "fair": "2.1.3"
+      },
+      "cases": {
+        "emodps/PRIORITARIAN_SSP2_Temperature_Regret": {
+          "objectives": [
+            411.386942517676,
+            0.3
+          ],
+          "digests": {
+            "datasets/abatement_cost": "88b35cf6488f9df37f0dfa03fab366c7a5e760aacdefa4618f04aae9c761fac4",
+            "datasets/abatement_cost_per_capita": "4d95fdba459b412f907f75915af9273a755160df77f93768b6986df1bc6393c0",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "bc0a9347244987cc2a8ee2d007b81be2a968d3a29e4b7dece768cfc178a73585",
+            "datasets/consumption_per_capita": "a2573a3deb6be071b2bb5ca1b866a46bac75e43b4710574a7bbec5e993d07217",
+            "datasets/damage_cost_per_capita": "9800bcd300bdd3edfd166c2983f51e9f6630aec127be7fd2535d6bc4e668acd6",
+            "datasets/damage_fraction": "7565cf4a90f83490fc0108ac1d53c9ea1deb0fed3b41620b4fa9396d08b8c494",
+            "datasets/economic_damage": "cbf18710eae7b74a0e25a42e32ec52b4d77334138092269d7e7b06d2309c38bc",
+            "datasets/emissions": "9cded1cfc3845796c4f25597f9265892e18f9f1ad67b4993468f02983063701d",
+            "datasets/global_temperature": "4bc9994e2b8da426f77b562a71627c5e491fb70627f6045d527cff9bd3fd8884",
+            "datasets/gross_economic_output": "62ed8da3b33535d10af143932560d31e592f2715a2f88f79cadb2482752e8d81",
+            "datasets/net_economic_output": "0acc32bd501d669c6b7bdcff01da2259aa45a38e03a8dd91a463b543ba0d2696",
+            "datasets/regional_temperature": "59a780b7d2a2bf0a2999720364520efb7d47aab3024288c96ea84050530e9744",
+            "datasets/spatially_aggregated_welfare": "674bbc332ae4a76a744801c856c2d2027bef4876172dce7ebc4d341dc06aa8ec",
+            "datasets/states_aggregated_consumption_per_capita": "a803bcf99f5b61bbe1249cd0e10ea631f020073435ae089547b33e7089f65289",
+            "datasets/stepwise_marl_reward": "f4fa6bd67052d6e7570a87e658cd7a85cfc21b6a5fcc0489dd05c078ca5b1b3e",
+            "datasets/temporally_disaggregated_welfare": "844c78551611534de069786bc3ba37a170306b9cfc296d95dcb79024fbddfb7f",
+            "datasets/welfare": "e871f052e4a07e3e40e7c2d315ac2c4cfa2045f9890f67ee731bae19164a0b98",
+            "emission_control_rate": "d044bec2aaac6d084e96ea8e2cb9d973828133253fd60a8cd3b26f26546188ba",
+            "objectives": "35cc1f65d2eec913af2b777937422c0839ac8dec5800764909b735705b0fe5a1"
+          }
+        },
+        "emodps/PRIORITARIAN_SSP2_Welfare_Regret": {
+          "objectives": [
+            411.2530292836277,
+            0.44
+          ],
+          "digests": {
+            "datasets/abatement_cost": "15f9522c316dbbfaa756ba5d6236df6c95aed4cfb6c0b3b4760644d56fa7f5fc",
+            "datasets/abatement_cost_per_capita": "dfe181672a43d28f58412ebffcd6adb8c0dcc051b13e971f4aa1f0cd304efca4",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "654e45a8d2a7165e479a8b9a7ce5650dc701a61b073098f5100d34773249e60a",
+            "datasets/consumption_per_capita": "b4661b5a6002fca515df4590fd10faea9550f8d3611ed5f1a9ec9cb0dce8aca6",
+            "datasets/damage_cost_per_capita": "7b029329049498419f6d3840dfc47dcfd7b782ca340e0eb4068dfe9fc03056fc",
+            "datasets/damage_fraction": "7a3ab97ea1bf8b0abe75239781c66b125e6f53b0337cfd1f88d23170d6bc68ce",
+            "datasets/economic_damage": "42dcaa8d85d77021dfc45cdc9aaf00d4ad9db9602801b96a01acc7b374e3d015",
+            "datasets/emissions": "13fd8b6e43c264956e16a28b4844b80498a65b0411cdcd60b5a3bf0658bb6a16",
+            "datasets/global_temperature": "b4c2115b78444a4a199f2158cc74cff770cab89cc44faeb8e93ec626d90d5829",
+            "datasets/gross_economic_output": "52ca5dd93cb14f0343927e128d9f2c010f5161a5ad47bcd56d78315988b7fd84",
+            "datasets/net_economic_output": "2f8b4cce63465d6f9491d529b5e866fa556437666058f994fb1bf196738982ce",
+            "datasets/regional_temperature": "da834ce155dd4db92064495df91130816931a88cf29ea09719088dc65749d7d6",
+            "datasets/spatially_aggregated_welfare": "83cc95d1393e75cd97eb739fb80d2c728f2ceacfad397e1361e410b37f81f27e",
+            "datasets/states_aggregated_consumption_per_capita": "82cff8f7628fc61c4f2e4a32a0495ab9f3bd528a9569b425b06e65e1c5f0b6fc",
+            "datasets/stepwise_marl_reward": "caddeba9b347c0b3183d313df2dd2264e7fb331f4855bab4a3c07e970b0a753e",
+            "datasets/temporally_disaggregated_welfare": "f6bc2d47e9aa9def5e25671ba005eb22e953629b97ec409cea0dd3ca3005868f",
+            "datasets/welfare": "e26a8ee3718a9d38a0faa59b7a5df1224d649ce88f21a4fd96ad61a7be560aea",
+            "emission_control_rate": "ab7055c08935542e72ceb855dff64ca014f7a5a798c17a6b9a20637e3d00ecfc",
+            "objectives": "e279a489a1e41005c032536a5d684348f10e9c5af452a6bcbaf484e8b536fcae"
+          }
+        },
+        "emodps/UTILITARIAN_SSP2_Temperature_Regret": {
+          "objectives": [
+            103.68925042863816,
+            0.3
+          ],
+          "digests": {
+            "datasets/abatement_cost": "dbcb30f13cffc11b823f8c4c689acc20771cf6029d57fe393812b0b7fec0d691",
+            "datasets/abatement_cost_per_capita": "ddd109a25576d6ceef4d0683a64a9fd523d263d83034fb35fe97c018166b296a",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "f29ab44d56b8749ed7e53155801fa8dd208acef35be852a7b63dca432c3e8602",
+            "datasets/consumption_per_capita": "5b71ff4e3b48b19a4ea2e9cebffc555653a47f63c7c6a428526531dc2d18db72",
+            "datasets/damage_cost_per_capita": "1635230827b46d7589d1536f897f40f465ef2e63d2a45f0703f2f941659c1386",
+            "datasets/damage_fraction": "64c57aff0a01721789b15cd5f05238c28a3b6a5054fbafce64739d356ce1802d",
+            "datasets/economic_damage": "26add5da5bf2f504fed17fbac28b482b61fb976e2cc62768d8b33c208bae2510",
+            "datasets/emissions": "397a8c840aa5b0eb3cf2164a940320839783255a2e92fe83ae7e478c20e84b20",
+            "datasets/global_temperature": "f9ea886f2fb90eb5a8d055dcc054a819f62b0ba1b7910108445c14c0ae64fcf1",
+            "datasets/gross_economic_output": "0f2d7aaf7ba5f63b4177e86676f4cb4535e44ec14c5e45b73b34a77b13d4a8da",
+            "datasets/net_economic_output": "cff27a3a32b5313f7f2908b93ea4cd33dbfb43f0af2f4924628e5615c7b85b07",
+            "datasets/regional_temperature": "fd1e4e4eff5e842d5bd9015f3e3dcf43203bb7623f250338ea855cfb05daae7f",
+            "datasets/spatially_aggregated_welfare": "01bd924135f15c0bbcbde8bad5bd8c1a3db33a941de2f1cfc8e4473c73aaad9a",
+            "datasets/states_aggregated_consumption_per_capita": "16d6135f25bd6f1a696bcda864be7f8724df34b66fed48576072f8d59b87c37a",
+            "datasets/stepwise_marl_reward": "ba7f0f5ed876c62edc9e7b6bffc9b08ed029aca01da2ae71dd040ff18bfd5d90",
+            "datasets/temporally_disaggregated_welfare": "3461db45a766412e5f944b74d417fa28dd31e6c8a52a1e790eabc463f3479181",
+            "datasets/welfare": "6574e30857db1eae16d5bae3139628c028808ea49205075c28371e61b5beef00",
+            "emission_control_rate": "c3b934385c3d6d5715aca2e85425369abfbf5db5cf22d9f5ac4a11252b6e1dfb",
+            "objectives": "a5640b7453ece68618eda1f0c3169d02e0affaf230fa07762f2f207b0c75aab8"
+          }
+        },
+        "emodps/UTILITARIAN_SSP2_Welfare_Regret": {
+          "objectives": [
+            103.45903620026887,
+            0.86
+          ],
+          "digests": {
+            "datasets/abatement_cost": "6aa0e80d53d41dabf766ddc96084e0abc289da85d3e774fa8e5a90c0dbe8cd10",
+            "datasets/abatement_cost_per_capita": "9e8d4527e34b2e3e2c9db73aeee05bf4b5e4629317aabc2824fa7cb9b912a16f",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "11918635e7c085d20b081401b2dee9b89d67206ccf1085999e23d35d59f96092",
+            "datasets/consumption_per_capita": "80a50bb0d12539492f5a0e2706c23d39e20dc09161bba5e96159e00887306fd7",
+            "datasets/damage_cost_per_capita": "0ef50b825cef94f955ad74e61e719ab326fc32a89ba3f8856b628dc1dedc44ca",
+            "datasets/damage_fraction": "971b0d514baf2fb44497c91370cb563bb6a0d37590519f4e30b4673bbecb1f8c",
+            "datasets/economic_damage": "1b09dfb3cea289a4d992406b0ceebba10776d093353a1c74021e75b5fa3133f6",
+            "datasets/emissions": "fe773b9bf62fa86d64f13cc30d0c1856532633fe023bcb172f3a49344afaacc3",
+            "datasets/global_temperature": "f2006e487bfd1b33e9e5b7d9064af125ae52b831b1831ba99c2b075d9c6586e3",
+            "datasets/gross_economic_output": "b03d3486a37d6d3a9456209c8a49c5622fde7386522924fad3115b73d3499bc3",
+            "datasets/net_economic_output": "3c901cea2dc8a5ad12ca1d3c2ca6ed41de84270e18edbc19514d1299fc4c8144",
+            "datasets/regional_temperature": "19bab222a678be168f115aad92602fc7991f3adf25e60ff9e900a7f308af98a9",
+            "datasets/spatially_aggregated_welfare": "699dab765bde02e07c710d67cec8b7ee05814844eafb58f0bbefaf900711ebed",
+            "datasets/states_aggregated_consumption_per_capita": "5e4a425dfa5ae3b421067e87bffb11817f3258a7bc4ac8351011091284e03312",
+            "datasets/stepwise_marl_reward": "937c0265be5faf92f4f426d8131821ead97de95d5c645760f32bfc29aabc03f5",
+            "datasets/temporally_disaggregated_welfare": "a146673293a1aa5c0aaa823fd95ef4469915fec6d02624e85b947def3a12925d",
+            "datasets/welfare": "0d6f29a4d740f4aa26e60eb3cd23c41f7a10c277453d729a56ec4deae8ca7dd9",
+            "emission_control_rate": "83ad93cb2c40df2470dc925a6c23344ad692969b73b77a2bed23151ddd120f56",
+            "objectives": "2509a69c43620dba509126688048b562bd3fa2f67c843fc2ca0e2c4e994bdce9"
+          }
+        }
+      }
+    },
+    "Linux-x86_64-numpy1.24.3": {
+      "recorded": "2026-12-16T02:02:09",
+      "source": "git checkout of v1.1.0",
+      "versions": {
+        "python": "3.10.20",
+        "numpy": "1.24.3",
+        "fair": "2.1.3"
+      },
+      "cases": {
+        "emodps/PRIORITARIAN_SSP2_Temperature_Regret": {
+          "objectives": [
+            411.3869425176798,
+            0.3
+          ],
+          "digests": {
+            "datasets/abatement_cost": "7cdd1d53225f141df47e558fdba02a234fc5c9d1f1354050a5b2002b62a6f36b",
+            "datasets/abatement_cost_per_capita": "be07d7bd0cc94f1fd2a7e03410a800b4cb4a95404e83854812a55adfc2151732",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "3b7bab9893294b4cb4a9ea8eb16158eb3483020ecd15ea62b98082c025562e5e",
+            "datasets/consumption_per_capita": "4712e56526c4b2f4dea41fee591ae20052da005e870ae8b5cdba57faa79d3a22",
+            "datasets/damage_cost_per_capita": "f30783cdc01aac08e02a23f761c78574d8e9ac608c3738746f98027e4357e119",
+            "datasets/damage_fraction": "0887c26bfff114e02f68b8aac18c479e5ea647fd386ddc6257c292535f59f699",
+            "datasets/economic_damage": "26c71a885e82b67d4f1b79bb4aff069466bfcb40f997f54ad8b57d723da724d7",
+            "datasets/emissions": "b304bda4ae0186b380ad1b13ee1fe2c3856804dc172408c375856319e5e09314",
+            "datasets/global_temperature": "d0d7c644900fe3ba7dea53f5592e5a2cd1383f7987388b4afafc12868c6e8cc1",
+            "datasets/gross_economic_output": "961b819970c369fca52655912b4f9d14c76a814d20cb888359dbcebea266439c",
+            "datasets/net_economic_output": "7bb828258f69ee3452786d9fea5861d9336720e237a3e78db234d8d63fa0e5fc",
+            "datasets/regional_temperature": "6ff809316617224fbad30345339f6e347ac1da69e79734a271dcc96b2342efc9",
+            "datasets/spatially_aggregated_welfare": "8f511b9e37f1cfc71e71aac4a3bf1dfe900739031c26431583cb6a743ae339c5",
+            "datasets/states_aggregated_consumption_per_capita": "a36278bdbf84188aafe77cbf5ed26509bc5da74c693b636dba900c2b03a404b4",
+            "datasets/stepwise_marl_reward": "b99aa19bd60dc687e70add632f96270a37e9e0e20f98dbd9bb9300948e4b16ce",
+            "datasets/temporally_disaggregated_welfare": "ef0c6de81fe08436041656bece0135c1c5e742a7c29e156a9fa284b77ca23820",
+            "datasets/welfare": "a2783cfcfe261b8bdbe2a285c0a74c2a0ee192539fb95403e5f25b8433c299bc",
+            "emission_control_rate": "ae46a5af9815bf59f0a8cdeba07f97a57d5afa0a15c48b5bb937915813157ae3",
+            "objectives": "ee9e4fe2d2920966c197847fbe46a88829dc89cc44daedd65e296ea157fd4be7"
+          }
+        },
+        "emodps/PRIORITARIAN_SSP2_Welfare_Regret": {
+          "objectives": [
+            411.2530292836514,
+            0.44
+          ],
+          "digests": {
+            "datasets/abatement_cost": "c7ebd572003e29241c19ed46101cb7665205b202b6ab8c667feec29cd02ee371",
+            "datasets/abatement_cost_per_capita": "d851e61383aee558c8fbb992218ddd9d447ae0f8639363d41d3aed51704e1bd7",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "afc70a3114028d44c86b300663bc21d2a474c5b13582bdede507cfcceb3ff3ba",
+            "datasets/consumption_per_capita": "751e589cb94e21d761a92df682727c99ac864c4ef606ccfcad4d2bcdf579a733",
+            "datasets/damage_cost_per_capita": "3e7486dcf1a8bcaa84ce7e216a6d73e2d4a907701baa3e530bf63566e083a07d",
+            "datasets/damage_fraction": "6e8b7ae766a9dd4fb0fd823c1b7aa502a73d9e6ff83be6229fd651bc5dee9ffd",
+            "datasets/economic_damage": "2bd9e6f4f2d148d7f0c6f23cf98f39a27faabf4825ac53011e6853a0bb14aa62",
+            "datasets/emissions": "da922c42fd44e9a4c3b532fc15cfc0aacb0236380cc62b5e32c85fc7e19658a3",
+            "datasets/global_temperature": "46705dff48398bad588bc0b5e28326b64429f5660d6a362bd78669ad798c2573",
+            "datasets/gross_economic_output": "54453b01cd54a4cd20cff96e4eeafcd27d12177b127dd8f3ff60fdf02720ce57",
+            "datasets/net_economic_output": "00eb5cae4b69895e80c3c3fb3bb4b1654103d0d7652774bcfd3def1351ff555d",
+            "datasets/regional_temperature": "2bc562b019a5d43182f9f8f924be684ccefbaf2c9626476b8b8b1ab626d18508",
+            "datasets/spatially_aggregated_welfare": "d546122bb9df0c8abdba056f0691de864a93becab4eaf7591192b7df47c8755a",
+            "datasets/states_aggregated_consumption_per_capita": "3d2a1ef88c632ea77961b2e81f603a2460d74cf62d98c46cc7ad25f0a16cae0c",
+            "datasets/stepwise_marl_reward": "be7f2b67156cafccb5aba7cf604cab7cd5f4da42be6b0191e4ddf0ef700f44ce",
+            "datasets/temporally_disaggregated_welfare": "ba3fa476245d4a1d24197655a1bede5ecb40f1748f34691afd6d4bd99f03bc0c",
+            "datasets/welfare": "19fbdc0610923740e0221f38debc08a65d1059b766cabe23b1355dd32069f8f2",
+            "emission_control_rate": "8460b556466e6c6262a0419ec0b45b8d5884b0531675e8b2125afec824ab2160",
+            "objectives": "1ee0495246345acd45e5a8d33c4546342dc914085ebd20089786705989071535"
+          }
+        },
+        "emodps/UTILITARIAN_SSP2_Temperature_Regret": {
+          "objectives": [
+            103.68925042863908,
+            0.3
+          ],
+          "digests": {
+            "datasets/abatement_cost": "1a797c1757ef1c0ecfb0fb085c1bca10e6af234f0ebd39908f232abc32892cb7",
+            "datasets/abatement_cost_per_capita": "9e6565e02b78e6d5bf22d2bb5d216363e37aabc2913aeb19a96e0d5be1641645",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "59908f8b067260e241791e42109cf71ce5adf8b72d1daf9b00b50bf4b3fc1538",
+            "datasets/consumption_per_capita": "77902d33daf4cb4ee5a67cf301e2c29e9d25089adb6bd85bc2dc39b27390ecf6",
+            "datasets/damage_cost_per_capita": "1d48ac88d7544edbdcf543fce1388e9b3cb737b37885b6a827ad0f01aea88fa8",
+            "datasets/damage_fraction": "e893571ff2c8f0a524f2d7259837413a1e85bbb90737bc2eba71e93b3c4a7471",
+            "datasets/economic_damage": "eee669dd01f882a1da89415a86ad8207c5047b89d17f94627b047d95384ed91b",
+            "datasets/emissions": "9e27bc2d4de305127b72bc845de7371f49a00839a5cc2c8211f7b4d4e2f87deb",
+            "datasets/global_temperature": "fd4548dc8210ceb8bc72b954a6a7f8dd447e0de562dbb847533103a0c1ea8227",
+            "datasets/gross_economic_output": "06ec56a5743cbd09b91ebd15f3ea5ef5efa1ac677190a568fedaa7edc384d0db",
+            "datasets/net_economic_output": "83493dc52b2d7e3abc1e2389e1b01b1b49623a67bbecbb685dd359d78abdbe98",
+            "datasets/regional_temperature": "92f3e10a81189616783c74b5ca8bbf6ed9fa3a113b808655429390efe652db79",
+            "datasets/spatially_aggregated_welfare": "a231f0456476cacb382ffce7afb2a156c21f03af974ac961a3c3ce440169b30b",
+            "datasets/states_aggregated_consumption_per_capita": "bf5d04a952c7fb0baa561aed88c38624bd0852550b2e5606ae2e7d82d9b42c46",
+            "datasets/stepwise_marl_reward": "40c18b4e73567db109c81cc37a61961d4663cebb9ecf19ec4f95f2fa46415754",
+            "datasets/temporally_disaggregated_welfare": "34e777a15161eaea16a9cbef85badcacbda7d849203cab89ffcb277f91c977a9",
+            "datasets/welfare": "f372d75f58c2818ace322d2be3e08a85bdb4036b1843b509367982743b12a4d0",
+            "emission_control_rate": "359ba4a8d352ec358ad27ec2e90677cc27286bdd5932eb32350f671a71c0a46e",
+            "objectives": "f5d1fcca7898001114f0348c192cac2dc22c41456ce2b2feb708f7ec380ce947"
+          }
+        },
+        "emodps/UTILITARIAN_SSP2_Welfare_Regret": {
+          "objectives": [
+            103.45903620026958,
+            0.86
+          ],
+          "digests": {
+            "datasets/abatement_cost": "5e6a4defdbf4857af39156152fd7f82128518344fc57b0e52d12e1b96796504a",
+            "datasets/abatement_cost_per_capita": "d2a0d0951203c0877186b157aebebbf100db4e56e2273a3e1ec701d5c7530e0f",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "a3df3dac4775aab9c66924b86ffa097f740e1d39b3610e62aab1a5952d2d0540",
+            "datasets/consumption_per_capita": "fa3863628b55a0dbc5a5a60da849c67f0852edf6ac10b384e1d9cbcbd8b7c4f9",
+            "datasets/damage_cost_per_capita": "6b5cc9b219f2c85971214efd6f126a626d20d910e88bf42acd22d608fa6d4473",
+            "datasets/damage_fraction": "ff4e5edd787045163f3a8b10f1007bcb324887927a841b147d9d408f181bbe2d",
+            "datasets/economic_damage": "655e8143a9441f4861f87b065c22c228c0fe2338a5087204fbfe271ac93ad7c0",
+            "datasets/emissions": "cbbe0fb8493f39976e62ef4e27e723c1c8c21d7aa63b15012e22543f2a0f53a8",
+            "datasets/global_temperature": "7c2c2f42b7980af3ac5e1608cf095aa865be4172bd47fb3aed39c2054bae721e",
+            "datasets/gross_economic_output": "82676b57d732ad6f1eb512ee589eea9f5b7c2b08f4b2da5715baad14eed55957",
+            "datasets/net_economic_output": "4c68a60eb43e47b2f66cb1cbba3cf034a43ca49526d3649c6a64d5f6636b5df3",
+            "datasets/regional_temperature": "e300eafb4f4937ace96e01ede5a7e3f0547c98e87b090c0e05a46bb76a8e7bd0",
+            "datasets/spatially_aggregated_welfare": "5ab5acf1b236406450fb851f55f58e2f2387fed4bf280bca0af1b55f0d39a5d9",
+            "datasets/states_aggregated_consumption_per_capita": "eaabe29c0806f697e1df7edcf5821cf19a1fa641f2d60908dc3550096fe1f54a",
+            "datasets/stepwise_marl_reward": "b5c3c5ebd42595159d4693a4b32b61d0e4d94ac3829ed8866fa49468f9c6975f",
+            "datasets/temporally_disaggregated_welfare": "14e21f45773e8362eb482458571684d4ded3763b1e932d9b4f89af127f48c394",
+            "datasets/welfare": "78b1039458611be52ab889607c0a933e81dec77d0b1669f9454132fd3edf0d1f",
+            "emission_control_rate": "81cd692d0be8a0c2048e47c806c5ef3f5d59140511d5e12175f6136c832773f9",
+            "objectives": "cefb5725cd3a3f5fc8b83cf559f0ea29b6a2260114eeedc5f07d3deeee92e9b2"
+          }
+        },
+        "reevaluation/UTILITARIAN_SSP2_Temperature_Regret": {
+          "objectives": null,
+          "digests": {
+            "datasets/abatement_cost": "aa590dd15e35c89a7f34044355768e10807d030facc6135683abad7a1ca72d11",
+            "datasets/abatement_cost_per_capita": "8dc0f914b4bafedd202780a1ad5758df0cfc557ac4035670b24387b98669836b",
+            "datasets/carbon_price": "60284557d1c6fed1b94b49afd7856bcc30f6bcc2b1b7aff8512aa7679d1079eb",
+            "datasets/constrained_emission_control_rate": "adcafc4334540e41befb288156c9f2b35a61e3225f81723bbe4ecd898e5ce8a1",
+            "datasets/consumption": "a03b6cf90bf27842a0fb937516d34bd1cd01439d940355fce8ef7c8c0585fb5a",
+            "datasets/consumption_per_capita": "6e2b53513815b4b99315fdc7a8967aefe84d3a955f75ef0b415c22334675e667",
+            "datasets/damage_cost_per_capita": "0e8e9a0af86d5ab778a7209eb19395c37d6b603c57b3ce053e9ee42c23a3d031",
+            "datasets/damage_fraction": "8d7be57a0239b3f3486405d672ace4032ed2778c4a8080b6a61960f6854dc9bf",
+            "datasets/economic_damage": "963d7a9ad8c1a35a86758a473e80c1e0adef9b59aa1aefcdd627b572bb420696",
+            "datasets/emissions": "69a522a133815d3a194213af89dabbffa7e8296b8dc605887f6eda17696b1464",
+            "datasets/global_temperature": "407e67237fb6edb85c6b6f74d132139ad044eda78d284695e3a49f2829714ae6",
+            "datasets/gross_economic_output": "41dc300b816c9d26f84f03f90866ead9d34c351082636c08688207ef507a1d87",
+            "datasets/net_economic_output": "2c67ef1bdcac94fa077c2aad9dc96c30477d8c245d3ec23d765c53b410d6f83b",
+            "datasets/regional_temperature": "0f5146f203247e6df06ade41d7d01d6d38f0fb986e4f005007ddfb6990d8efcc",
+            "datasets/spatially_aggregated_welfare": "6f39e60b2ded3195829a44d19bd30b5d2412f0edbc7408f0561ebe17c426a70f",
+            "datasets/states_aggregated_consumption_per_capita": "8690ae7c40dea0571cd1c035cc0878f4e5304c8406ee322443b2b6ba2076693c",
+            "datasets/stepwise_marl_reward": "b1629e9a65d11800375cd80e6dbd73e4f082ed023b62af55de8ff6d0363fdcdb",
+            "datasets/temporally_disaggregated_welfare": "dbae3caff3a2020fbb26bce8400ae2710f5f033846b5c7b145df7911616d14fd",
+            "datasets/welfare": "a2a5e8cc5d953571009bef9b39e0eea2ec6c9b4fad4df92122c9e340eef74bda",
+            "datasets/welfare_prioritarian": "51dc656992ddc555bb42e0a1769375e16e99a653312987b197295a6b2b27b59f",
+            "datasets/welfare_prioritarian_state_disaggregated": "fea084811be6f0841dad32abf65c5ab281783e1751f4771dc4cd0a87fb35ca50",
+            "datasets/welfare_utilitarian": "a2a5e8cc5d953571009bef9b39e0eea2ec6c9b4fad4df92122c9e340eef74bda",
+            "datasets/welfare_utilitarian_state_disaggregated": "e2989101e733c3dc91ca0e2cc1b02a5c1ef771c0b7b06620e070c52c977008b7",
+            "emission_control_rate": "adcafc4334540e41befb288156c9f2b35a61e3225f81723bbe4ecd898e5ce8a1"
+          }
+        }
+      }
+    },
+    "Linux-x86_64-numpy1.24.3-avx512": {
+      "recorded": "2026-12-16T02:01:31",
+      "source": "git checkout of v1.1.0",
+      "versions": {
+        "python": "3.10.20",
+        "numpy": "1.24.3",
+        "fair": "2.1.3"
+      },
+      "cases": {
+        "emodps/PRIORITARIAN_SSP2_Temperature_Regret": {
+          "objectives": [
+            411.3869424954633,
+            0.3
+          ],
+          "digests": {
+            "datasets/abatement_cost": "28ae2f5b681d4e18c69545a82bf0c7fd16bb6f46e02ad7c3989dcd76eb1fd03c",
+            "datasets/abatement_cost_per_capita": "ef262eb3dbe6efea864c6b1ec378622acee51ddcdb8a032e51ee4a9ceda204f4",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "3aba10c8b7c1a2ba49ee28037d6cc9a13454f6ebce27df31846f788845703fab",
+            "datasets/consumption_per_capita": "b3d35effde885964f5e3be4cdba98baa83aad9d4f5e43f63454e386b46c7f85d",
+            "datasets/damage_cost_per_capita": "fa533261fd0d1e52caca123944dae11cf59b4b9cd6869d3aeb5ee94e11767259",
+            "datasets/damage_fraction": "e891909e55a60f858dc65f2fd734036a6754b9109ac56e34b4857c24fa16a637",
+            "datasets/economic_damage": "78dff308f780c31a23c2b17b15ccfc641778ecb2b52d3b3732469761592f163d",
+            "datasets/emissions": "57c1186000fb7e833e9dd0ceb42e914751bab28484a0414509261fc70c4fdc5a",
+            "datasets/global_temperature": "73beab6ce7030ad75573f4cb1a965e553882f304208371cb197087ff250e6eed",
+            "datasets/gross_economic_output": "9b84153e09e0a20102f38dc2213d690eadf902db7e2ed1c902b1529dd5b6a5c8",
+            "datasets/net_economic_output": "27ae46fd3b71e286df726133ec63a797c923d1a3802f2dc8b24522db232346cf",
+            "datasets/regional_temperature": "b0bacdb56d46bd5cf2ab9e792b9754826314655677ee925fcab6e42011e4762d",
+            "datasets/spatially_aggregated_welfare": "8de1851bc089d7d1f24f6a516bf8cf5ab0567162d54bc4c19c02dd79147e7e8e",
+            "datasets/states_aggregated_consumption_per_capita": "5e6c4da693a480aab2efa139ec7c2bea827e5ea91bcb80c3308391c59685105c",
+            "datasets/stepwise_marl_reward": "aa9df7d2ded1d48742628c7e0112e2d7fc8fba29bf51702bcaa84cb7d97a64ab",
+            "datasets/temporally_disaggregated_welfare": "2365761f54f5a31e78de1b3154486677f0092c46849c0b3147a14cb760e50619",
+            "datasets/welfare": "770bf4b51bccaf0511f248d8a334f428a76c0fdc1d10df5bef576a4a55efd3fa",
+            "emission_control_rate": "56f0cb1cc1678cfce2e8f21859cc844172f5ebf303aff63489860d35e6e0984f",
+            "objectives": "9bc626f3d21fb278e5c4e54494e9247006259f7b9f45b9dfd58ec3903e387e49"
+          }
+        },
+        "emodps/PRIORITARIAN_SSP2_Welfare_Regret": {
+          "objectives": [
+            411.2530292783115,
+            0.44
+          ],
+          "digests": {
+            "datasets/abatement_cost": "12018e9b6d13a8ffe2ec0666b1099bcbf240aa0be2235dc40a7f26af9b3148b0",
+            "datasets/abatement_cost_per_capita": "6cfc1919014c317cc189ef3173d08e8e73bcd66ee056e030e43c4c5d316c9f45",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "ed673e444f085bd77664738fad222009a2823539fc81586afb8e21f9deec11a5",
+            "datasets/consumption_per_capita": "744c30326f7d6974f67bb6a7b50206781c2e884d9215ba8ca18ea9597f1d840a",
+            "datasets/damage_cost_per_capita": "884792f69f23970a6fd36a66d0b38b22bc406d723410c552d8565db21819d008",
+            "datasets/damage_fraction": "c4574752407c2c004658cd33e3667e8052c42de2768de0a8c3227ae9550e7c33",
+            "datasets/economic_damage": "0935d062dd42edb3b2a7e183a50e9762477248e96658bcd638940c3d33a51bf1",
+            "datasets/emissions": "d64e04825fecef9b5b2f0eac28e5a7f992577146e3c39f254b21ab42ddda11af",
+            "datasets/global_temperature": "5b13f615086ecb2df173e361d501efc12426f50f3766407767bb558b922da279",
+            "datasets/gross_economic_output": "3acaf10c486ad312cdef1d760cf4eead0fda2fc1bae9878467564e59f1d1c1fe",
+            "datasets/net_economic_output": "bf4b546b8ba5b201fd1b6d7a2409542851db3c302ec04ba6118865308a8839e5",
+            "datasets/regional_temperature": "39fa6f4275f6487586e39bc74bfd4ff7e0b7aaf61a87c37262292cc23c2b36ac",
+            "datasets/spatially_aggregated_welfare": "91fd807e4fbea7c4045bb23629073119b5de88508240425cd8a6a4aa76c63701",
+            "datasets/states_aggregated_consumption_per_capita": "7efaa0d8df45f9140e41d7a872f31eaeac4a973eba8458382b1f355d8ca35606",
+            "datasets/stepwise_marl_reward": "b254d525b621ff6cc1b5db7b3cac8e5994b5ee7b3014229b873a7cbc0a8ee32e",
+            "datasets/temporally_disaggregated_welfare": "05c69b259c6c0bb0a1342c6f21e6dd559bc164771e8ff53c0db05e8ca025e52d",
+            "datasets/welfare": "8039f74b5db8db469c9df89ac4f7b5334a57e632c0bd37fa9971e867bfbb6692",
+            "emission_control_rate": "0fea3a61e9f237b9085f520ba7fd9c46d0c9c428dc9beeff31b1b7137e4d7160",
+            "objectives": "fb66caeea3aab72d1d07c2895f4105badccb0f29c04550399a5d7b789a7c7976"
+          }
+        },
+        "emodps/UTILITARIAN_SSP2_Temperature_Regret": {
+          "objectives": [
+            103.68925042283801,
+            0.3
+          ],
+          "digests": {
+            "datasets/abatement_cost": "f8c2b5a33f1ef426cee90e8b3fb680d12a85dcccea0892e21972c0b5a6ea142d",
+            "datasets/abatement_cost_per_capita": "3c2d473bb43910354c45e351aeb264a78945d3265c3293e9ec057d7c41c16cca",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "eb54cb0d2e5a2174046eeabda3a73f4d0d1c78a776b076d82bfa6dccf32c0f3c",
+            "datasets/consumption_per_capita": "b1b9da08e1eec90371183561760190849b0257adce0b89a254b47dd07ae41d7e",
+            "datasets/damage_cost_per_capita": "c71811d58551e2ab0c15aa06064cce3a148f2fa0f77b54ae29c960ec0d86a635",
+            "datasets/damage_fraction": "aaeda3d5bd7a9883f2e68554bc27be4db63efbecabc93a2deacd07d7d97d80b4",
+            "datasets/economic_damage": "69e634d32d23358dd55bac86187b4101055b2c181fdb8917cf9d27658c870550",
+            "datasets/emissions": "22e70bf72965752c85c9d48e5d47fcb567efdcf5e957d8c1711b8269c9bdae2c",
+            "datasets/global_temperature": "34f5c9289e443bc82bc436eeaf6fb470bf48a3ab8fec4643c9d67fd42d1ce614",
+            "datasets/gross_economic_output": "9b1de88c8f767341fabf1650a5c921f2f1508ca3ff4f24b716033d858ce41d58",
+            "datasets/net_economic_output": "046cd066fed6de7a38da84bfead44e65b85a3ea00e1de61e50336c3565369c61",
+            "datasets/regional_temperature": "3d775a4336fbe7e725ba14ea12239d4ad8c87512d68d385b985949b89b68e47b",
+            "datasets/spatially_aggregated_welfare": "95005236be259d5c97ccb06c5b607cac6e3e577645bbb3c33e4333d56cd0d194",
+            "datasets/states_aggregated_consumption_per_capita": "26ea8fec1ae4191b941e0aafb4cad97210df3e520dc874607a699b584bb85b26",
+            "datasets/stepwise_marl_reward": "43e3ed7e11fc30666290aa66d1d97d437e0339b8ebf9c9d9814b75c7b42710b6",
+            "datasets/temporally_disaggregated_welfare": "270adeb10e515282b4281008b3211591cd5f90e1b037d741ecee9e6027ec3207",
+            "datasets/welfare": "5abb7b8e652f055473ea2a128f80be0d29c20131b09d5c58018145efdeb3d8be",
+            "emission_control_rate": "6a0c6716fa4c260823e0a27002e09f17133fb6ec98d48b65c0e42a96aaf33518",
+            "objectives": "ae6966f01d76ca5c93b65d625f0feae070c37414bc8d507216ff2b2f108a1ef0"
+          }
+        },
+        "emodps/UTILITARIAN_SSP2_Welfare_Regret": {
+          "objectives": [
+            103.4590361985612,
+            0.86
+          ],
+          "digests": {
+            "datasets/abatement_cost": "86ca4b277e2a7f540fda339b024067dee4de740a2639deeb525bdf05ab3432c4",
+            "datasets/abatement_cost_per_capita": "eb3c3eb3e78a7f48e5439c515c9103f827ed5977515a57daf0643a3951462785",
+            "datasets/carbon_price": "6fa42920586c83251c7be1cb0770f5013f00604073c313f2c1737eb3aaafce7a",
+            "datasets/consumption": "ae79070ed0be14833881d3357e8bb67afb6dcac79386d8ed2782a3e193565f80",
+            "datasets/consumption_per_capita": "9453d196bd90de9f1f187f0f4f528f123524bf452f5e2c23c42926a26d739cac",
+            "datasets/damage_cost_per_capita": "162d466ce49facab84a7ac0f466d1385cb214b56aa62c5221d5a1a823a911583",
+            "datasets/damage_fraction": "26764ea0e5bbd093b596851d74b267654ca08a66629055abf4c0076b287b9143",
+            "datasets/economic_damage": "e430b69bf8cc2a9951d42473b08bf64ccfe8f260874774b34ea2ae96379bf40a",
+            "datasets/emissions": "feff21531f3e486bcd940ab99fc327a8e6e805533231458d2e89e4c10dcbd35f",
+            "datasets/global_temperature": "f6e34e0f786598614628d4ebd0693939ee863ad07cb1ff14a0d3f7f847a27686",
+            "datasets/gross_economic_output": "1120c7032e8eafa7355ed68847247f6f3008e973c4bc106c59740efb623e1750",
+            "datasets/net_economic_output": "d3cb2b3f7c0bf83429752545c1abb5f960f8676a2c60b0f3a3217abec421ca01",
+            "datasets/regional_temperature": "07c82035adb4f401bbfe8ec4211cfaa4ea95f355737d7f0f2debd4fd3e82ed01",
+            "datasets/spatially_aggregated_welfare": "31d561a5d4be92770e5c7313eddd13ce611eba09acca4810322911adfb17d14b",
+            "datasets/states_aggregated_consumption_per_capita": "3a4707c0542bfddc35c2b4c6b1fa7f0b8356aa891b0f6287721ceedb6762e62a",
+            "datasets/stepwise_marl_reward": "be74d50c7c5acf8d190e2e9052c9dda35a151f09dd83f5092a05788553bc3b54",
+            "datasets/temporally_disaggregated_welfare": "10da44cc219df4ddcdd964a4114f6e6e04b1dcf440efd992575797f6ff0b33d9",
+            "datasets/welfare": "54415f3edefa9add16faadc9c6e28a5d74abd2b0c2ca44cd0c310d154dfbeb81",
+            "emission_control_rate": "dde0baef874149dc8dd0771071e1136225bd988263db703b5ddcb80bf2725c1b",
+            "objectives": "169d5d8901d6ebe7f831cdd82bc7d36964e7b1ce5aa926435fc6c324759a8fd4"
+          }
+        },
+        "reevaluation/UTILITARIAN_SSP2_Temperature_Regret": {
+          "objectives": null,
+          "digests": {
+            "datasets/abatement_cost": "de4e9bc16ccda3b2303de60af39f558a57a8bb7e662edc11af56e581d75c7e6d",
+            "datasets/abatement_cost_per_capita": "97f92ad47c2acd3f66ad485f5e33d9fc381ccfc8205c1568b8c57cbba8a55c14",
+            "datasets/carbon_price": "60284557d1c6fed1b94b49afd7856bcc30f6bcc2b1b7aff8512aa7679d1079eb",
+            "datasets/constrained_emission_control_rate": "ecf49b2cb099aab03828b427296a998240be5092f063f2fb4c1e2836d5736681",
+            "datasets/consumption": "a14729835bd7eb720a35288d17807ba4070cea0d9103cfea5f40517c4030df15",
+            "datasets/consumption_per_capita": "dc038140fdc53038d1477046aa9a88669c9ef429d7e62979db5179fc42c2881d",
+            "datasets/damage_cost_per_capita": "c5d35a182e3fd1ff292e93f7e129678d134faa4ee0f51cf7c00f8301570d5efc",
+            "datasets/damage_fraction": "9ac6014518981effa055e06d9debb91aaeb7619a08015636e970779c21a442f6",
+            "datasets/economic_damage": "648c49ef61a162ef63f4abb518f51469045b4587f7328e465707d955b61dd3a4",
+            "datasets/emissions": "46ad993c0a6b0b8418d250663c779289515ab8f5bbab9ad4d679d9335d9e3cb8",
+            "datasets/global_temperature": "1f3db39bf53e8e88d1e975727ff6ffc5716edc81a4ba8b439655f74cb6f1c18f",
+            "datasets/gross_economic_output": "4edaced80b5ac65d79e625078b2ef65306df602f899e9bf16ff22005f88700da",
+            "datasets/net_economic_output": "36d950b8671f1d0cf60d24ac78a64eca0bbfa7e6ae5b3ba501f7c19cbdab361c",
+            "datasets/regional_temperature": "88ee4e260a27e333a9d6d40c69785da97d599ad9fe561bf95b2b37e9fb98cd40",
+            "datasets/spatially_aggregated_welfare": "7a28a1d46437366a0984aba442841efb12935c3f5f581995459cfede00750174",
+            "datasets/states_aggregated_consumption_per_capita": "24675bbf2cbeef95b9c7f8d9f7ad3a197b7d192d39d50afa54934b2507f0bc98",
+            "datasets/stepwise_marl_reward": "70b7565ead2a64e480e3b9cbddf9b860a4234f1daf1932a6696e8bff11173c05",
+            "datasets/temporally_disaggregated_welfare": "e4dbdde8f03681e15c007fd2b1468a157dd25678846866d4b4ec1594e2dd2ae2",
+            "datasets/welfare": "5eae72789e8e82bb1a89ee3b41e0accb1721938d85088c637a431ef5483ffeca",
+            "datasets/welfare_prioritarian": "fdf513a380ab744dfb3be2086368d445a0acb9913bc038e96882410e21640772",
+            "datasets/welfare_prioritarian_state_disaggregated": "3cd6d00a53f956ed321d949727b61f79106a7870bbc44b8d44b358ddf64aaa40",
+            "datasets/welfare_utilitarian": "5eae72789e8e82bb1a89ee3b41e0accb1721938d85088c637a431ef5483ffeca",
+            "datasets/welfare_utilitarian_state_disaggregated": "cad3e38a134e3200d0bfb21540f366da1e617227526b1bd6047e4c72677f9fe9",
+            "emission_control_rate": "ecf49b2cb099aab03828b427296a998240be5092f063f2fb4c1e2836d5736681"
+          }
+        }
+      }
+    }
+  },
+  "archive_objectives": {
+    "UTILITARIAN_SSP2_Temperature_Regret": [
+      103.68925042895246,
+      0.2999999999999999
+    ],
+    "UTILITARIAN_SSP2_Welfare_Regret": [
+      103.45903620063562,
+      0.8599999999999999
+    ],
+    "PRIORITARIAN_SSP2_Temperature_Regret": [
+      411.3869425185334,
+      0.2999999999999999
+    ],
+    "PRIORITARIAN_SSP2_Welfare_Regret": [
+      411.2530292846443,
+      0.44
+    ]
+  }
+}

@@ -8,7 +8,9 @@ from pathlib import Path
 from itertools import product
 import multiprocessing as mp
 from typing import Any, Dict, List, Tuple, Optional
-
+import zipfile
+import tarfile
+import io
 from solvers.emodps.rbf import RBF
 
 from justice.util.enumerations import (
@@ -19,6 +21,7 @@ from justice.util.enumerations import (
 )
 from justice.model import JUSTICE
 from justice.util.emission_control_constraint import EmissionControlConstraint
+from justice.util.moma_options import MomaOptions
 from justice.util.regional_configuration import (
     aggregate_by_macro_region,
     build_macro_region_mapping,
@@ -26,6 +29,71 @@ from justice.util.regional_configuration import (
 from justice.objectives.objective_functions import fraction_of_ensemble_above_threshold
 from justice.util.data_loader import DataLoader
 from justice.util.model_time import TimeHorizon
+
+
+# ── HELPERS ───────────────────────────────────────────────────────────────────
+def is_pareto_dominated(
+    solution_idx, agent_name, df, agent_objectives, minimize_objectives
+):
+    """
+    Returns True if solution_idx is Pareto-dominated by any other solution
+    for the given agent's objectives.
+    """
+    objectives = agent_objectives[agent_name]
+    solution_outcome = df.loc[solution_idx, objectives].values
+
+    for other_idx in df.index:
+        if other_idx == solution_idx:
+            continue
+
+        other_outcome = df.loc[other_idx, objectives].values
+        at_least_as_good = True
+        strictly_better = False
+
+        for i, obj in enumerate(objectives):
+            if obj in minimize_objectives:
+                if other_outcome[i] > solution_outcome[i]:
+                    at_least_as_good = False
+                    break
+                elif other_outcome[i] < solution_outcome[i]:
+                    strictly_better = True
+            else:
+                if other_outcome[i] < solution_outcome[i]:
+                    at_least_as_good = False
+                    break
+                elif other_outcome[i] > solution_outcome[i]:
+                    strictly_better = True
+
+        if at_least_as_good and strictly_better:
+            return True
+
+    return False
+
+
+# ── HELPER: extract all 200000.csv seeds from a zip ──────────────────────────
+def extract_final_csv_from_zip(zip_path: str) -> pd.DataFrame:
+    dfs = []
+    with zipfile.ZipFile(zip_path, "r") as outer_zip:
+        tar_names = [n for n in outer_zip.namelist() if n.endswith(".tar.gz")]
+        print(f"        Found {len(tar_names)} tar.gz in {os.path.basename(zip_path)}")
+
+        for tar_name in tar_names:
+            with outer_zip.open(tar_name) as tar_bytes:
+                with tarfile.open(
+                    fileobj=io.BytesIO(tar_bytes.read()), mode="r:gz"
+                ) as tar:
+                    csv_members = [
+                        m for m in tar.getmembers() if m.name.endswith("200000.csv")
+                    ]
+                    if not csv_members:
+                        print(f"        [WARN] No 200000.csv in {tar_name}, skipping.")
+                        continue
+                    f = tar.extractfile(csv_members[0])
+                    df = pd.read_csv(f)
+                    dfs.append(df)
+                    print(f"        Loaded {len(df):>6} rows ← {tar_name}")
+
+    return pd.concat(dfs, ignore_index=True) if dfs else pd.DataFrame()
 
 
 # ------------------------ policy bank ------------------------
@@ -171,10 +239,9 @@ def _init_worker(
     _G["no_of_ensembles"] = int(model.__getattribute__("no_of_ensembles"))
 
     # --- constraint (once) ---
-    _G["emission_constraint"] = EmissionControlConstraint(
-        max_annual_growth_rate=0.04,
-        emission_control_start_timestep=emission_start_ts,
-        min_emission_control_rate=0.01,
+    _G["moma_options"] = MomaOptions.from_config(config)
+    _G["emission_constraint"] = _G["moma_options"].emission_control_constraint(
+        emission_start_ts
     )
 
     # --- precompute constants & preallocate buffers (once) ---
@@ -238,7 +305,7 @@ def _simulate_profile(
     macro_rbfs: List[RBF] = []
     for i in range(n_macro):
         rbf = RBF(n_rbfs=(n_inputs + 2), n_inputs=n_inputs, n_outputs=1)
-        rbf.set_decision_vars(policy_bank[i, actions[i], :])
+        _G["moma_options"].set_rbf_policy(rbf, policy_bank[i, actions[i], :])
         macro_rbfs.append(rbf)
 
     # --- reuse buffers ---
@@ -270,7 +337,7 @@ def _simulate_profile(
             timestep=t,
             endogenous_savings_rate=True,
         )
-        ds_t = model.stepwise_evaluate(timestep=t)
+        ds_t = model.data  # this year's outputs; no welfare needed (fix 7)
 
         temp = ds_t["global_temperature"][t, :]
         cons = ds_t["consumption"][:, t, :]
@@ -309,10 +376,10 @@ def _simulate_profile(
                 macro_ecr[i, t + 1, :] = rbf.apply_rbfs(rbf_in)
             regional_ecr[:, t + 1, :] = macro_ecr[region_to_macro, t + 1, :]
 
-    ds = model.evaluate()
+    ds = model.data  # no global welfare needed (fix 7)
 
-    welfare_vec = model.welfare_function.calculate_spatially_disaggregated_welfare(
-        macro_cpc_hist
+    welfare_vec = _G["moma_options"].regional_welfare(
+        model.welfare_function, macro_cpc_hist
     )
     welfare_vec = np.asarray(welfare_vec, dtype=np.float64)
 
@@ -557,6 +624,50 @@ def pareto_nash_set(
     return df[df["is_pareto_nash"]].copy()
 
 
+def undominated_equilibria(
+    pn_df: pd.DataFrame,
+    fraction_col: str = "fraction_above_threshold",
+    minimize_fraction: bool = True,
+    welfare_prefix: str = "welfare_",
+    action_prefix: str = "a",
+    n_agents: Optional[int] = None,
+) -> pd.Series:
+    """
+    Flags the Pareto-Nash profiles that no other Pareto-Nash profile Pareto-dominates.
+
+    Profile b dominates profile a if every agent's welfare is at least as high under b,
+    the temperature objective is at least as good under b, and at least one of these is
+    strictly better. The comparison uses the joint objective vector
+    [welfare_0, ..., welfare_{n-1}, temperature], the same objectives as the joint
+    optimization. It compares equilibria with each other and is separate from the
+    equilibrium test in pareto_nash_set(), which only checks unilateral deviations.
+
+    Parameters
+    ----------
+    pn_df : DataFrame of Pareto-Nash profiles, for example the output of pareto_nash_set().
+
+    Returns
+    -------
+    Boolean Series aligned with pn_df.index, named "is_undominated_equilibrium".
+    True means no other equilibrium in pn_df dominates the profile.
+    """
+    if n_agents is None:
+        n_agents = infer_agent_count(
+            pn_df, welfare_prefix=welfare_prefix, action_prefix=action_prefix
+        )
+    welfare_cols = [f"{welfare_prefix}{i}" for i in range(n_agents)]
+    missing = [c for c in welfare_cols + [fraction_col] if c not in pn_df.columns]
+    if missing:
+        raise ValueError(f"Missing required columns: {missing}")
+
+    frac = pn_df[fraction_col].to_numpy(dtype=np.float64)
+    frac_obj = -frac if minimize_fraction else frac  # nondominated_mask maximizes
+    points = np.column_stack([pn_df[welfare_cols].to_numpy(dtype=np.float64), frac_obj])
+    return pd.Series(
+        nondominated_mask(points), index=pn_df.index, name="is_undominated_equilibrium"
+    )
+
+
 def main():
     policy_csv_path = (
         "data/temporary/MOMA_DATA/200k/COMBINED_MOMA_epsilon_nondominated_set.csv"
@@ -607,7 +718,12 @@ if __name__ == "__main__":
         n_agents=None,  # infer from columns
     )
 
+    pn["is_undominated_equilibrium"] = undominated_equilibria(pn)
     print("Pareto–Nash profiles:", len(pn))
+    print(
+        "Not dominated by another equilibrium:",
+        int(pn["is_undominated_equilibrium"].sum()),
+    )
     cols_to_show = [
         c for c in pn.columns if c.startswith("a") or c.startswith("welfare_")
     ] + ["fraction_above_threshold"]

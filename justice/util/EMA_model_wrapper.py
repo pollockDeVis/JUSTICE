@@ -16,6 +16,7 @@ from justice.objectives.objective_functions import (
 
 from justice.util.regional_configuration import aggregate_by_macro_region
 from justice.util.emission_control_constraint import EmissionControlConstraint
+from justice.util.moma_options import MomaOptions
 
 
 # Scaling Values
@@ -210,6 +211,8 @@ def model_wrapper_momadps(**kwargs):
         "temperature_year_of_interest_index"
     )
     climate_ensemble_members = kwargs.pop("climate_ensemble_members")
+    # Opt-in behavior changes for MOMA; absent means the v1.1.0 behavior
+    moma_options = MomaOptions.from_dict(kwargs.pop("moma_options", None))
 
     # Normalization parameters (all provided via config)
     min_temperature = kwargs.pop("min_temperature")
@@ -255,13 +258,11 @@ def model_wrapper_momadps(**kwargs):
             n_rbfs=(n_inputs_rbf + 2), n_inputs=n_inputs_rbf, n_outputs=n_outputs_rbf
         )
         decision_vars = np.concatenate((centers, radii, weights))
-        rbf.set_decision_vars(decision_vars)
+        moma_options.set_rbf_policy(rbf, decision_vars)
         macro_rbfs.append(rbf)
 
-    emission_constraint = EmissionControlConstraint(
-        max_annual_growth_rate=0.04,
-        emission_control_start_timestep=emission_control_start_timestep,
-        min_emission_control_rate=0.01,
+    emission_constraint = moma_options.emission_control_constraint(
+        emission_control_start_timestep
     )
 
     # --- Singleton JUSTICE handling -------------------------------------------------
@@ -321,7 +322,9 @@ def model_wrapper_momadps(**kwargs):
             timestep=timestep,
             endogenous_savings_rate=True,
         )
-        datasets = model.stepwise_evaluate(timestep=timestep)
+        # stepwise_run has written this year's outputs; stepwise_evaluate would
+        # only add welfare, which the MOMA objectives do not use (fix 7)
+        datasets = model.data
 
         global_temperature = datasets["global_temperature"][timestep, :]
 
@@ -385,12 +388,10 @@ def model_wrapper_momadps(**kwargs):
                 macro_emission_control_rate[region_to_macro, timestep + 1, :]
             )
 
-    datasets = model.evaluate()
+    datasets = model.data  # no global welfare needed (fix 7)
 
-    spatially_disaggregated_welfare = (
-        model.welfare_function.calculate_spatially_disaggregated_welfare(
-            macro_consumption_per_capita_history
-        )
+    spatially_disaggregated_welfare = moma_options.regional_welfare(
+        model.welfare_function, macro_consumption_per_capita_history
     )
 
     fraction_above_threshold = fraction_of_ensemble_above_threshold(
@@ -436,6 +437,8 @@ def model_wrapper_momadps_single_agent(**kwargs):
         "temperature_year_of_interest_index"
     )
     climate_ensemble_members = kwargs.pop("climate_ensemble_members")
+    # Opt-in behavior changes for MOMA; absent means the v1.1.0 behavior
+    moma_options = MomaOptions.from_dict(kwargs.pop("moma_options", None))
 
     # Normalization parameters
     min_temperature = kwargs.pop("min_temperature")
@@ -495,13 +498,11 @@ def model_wrapper_momadps_single_agent(**kwargs):
             n_rbfs=(n_inputs_rbf + 2), n_inputs=n_inputs_rbf, n_outputs=n_outputs_rbf
         )
         decision_vars = np.concatenate((centers, radii, weights))
-        rbf.set_decision_vars(decision_vars)
+        moma_options.set_rbf_policy(rbf, decision_vars)
         macro_rbfs.append(rbf)
 
-    emission_constraint = EmissionControlConstraint(
-        max_annual_growth_rate=0.04,
-        emission_control_start_timestep=emission_control_start_timestep,
-        min_emission_control_rate=0.01,
+    emission_constraint = moma_options.emission_control_constraint(
+        emission_control_start_timestep
     )
 
     # JUSTICE singleton handling
@@ -556,7 +557,9 @@ def model_wrapper_momadps_single_agent(**kwargs):
             timestep=timestep,
             endogenous_savings_rate=True,
         )
-        datasets = model.stepwise_evaluate(timestep=timestep)
+        # stepwise_run has written this year's outputs; stepwise_evaluate would
+        # only add welfare, which the MOMA objectives do not use (fix 7)
+        datasets = model.data
 
         global_temperature = datasets["global_temperature"][timestep, :]
         consumption = datasets["consumption"][:, timestep, :] * 1e3
@@ -606,10 +609,10 @@ def model_wrapper_momadps_single_agent(**kwargs):
                 macro_emission_control_rate[region_to_macro, timestep + 1, :]
             )
 
-    datasets = model.evaluate()
+    datasets = model.data  # no global welfare needed (fix 7)
 
-    spatial_welfare = model.welfare_function.calculate_spatially_disaggregated_welfare(
-        macro_consumption_per_capita_history
+    spatial_welfare = moma_options.regional_welfare(
+        model.welfare_function, macro_consumption_per_capita_history
     )
     agent_welfare = float(spatial_welfare[variable_macro_index])
 
