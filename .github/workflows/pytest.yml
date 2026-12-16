@@ -19,10 +19,6 @@ jobs:
         with:
           enable-cache: true
 
-      # box2d-py (needed by the RL dependencies) has no wheels and builds with swig
-      - name: Install swig
-        run: sudo apt-get update && sudo apt-get install -y swig
-
       # --locked fails when uv.lock is out of date with pyproject.toml;
       # uv installs the Python of .python-version
       - name: Install the locked environment

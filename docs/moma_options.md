@@ -201,7 +201,9 @@ about 0.57 s after (median of 7, about 11% less); `run_momadps_policy` with all
 1001 members 17.8 s and 15.6 s. The welfare was a small part of the cost.
 
 `run_momadps_policy` builds the model without the config's climate members, so
-it re-simulates with all 1001 members, unlike the other MOMA sites.
+it re-evaluates a policy on all 1001 members. This is by design: the policies are
+trained on the 50 members of the config, a representative sample of the 1001, and
+re-evaluated on all of them.
 
 ## Fix 8: hypervolume with maximized objectives
 

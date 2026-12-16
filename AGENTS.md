@@ -23,7 +23,8 @@ climate policies and their distributive justice outcomes.
 
 ## Commands
 
-- `uv sync`: install the locked environment (Python 3.10).
+- `uv sync`: install the locked environment (Python 3.10). `uv sync --extra rl`
+  adds the MOMARL dependencies of `rl/` (torch and others; needs swig).
 - `uv run pytest`: the tests. The full-ensemble tests need about 6 GB of
   memory each.
 - `uv run ruff check --fix . && uv run ruff format .`: lint and format.
