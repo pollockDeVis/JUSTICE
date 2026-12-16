@@ -82,10 +82,61 @@ def _mpi_rank() -> int:
     return 0
 
 
+def _mpi_size() -> Optional[int]:
+    """Number of MPI/Slurm ranks if known, else None."""
+    for key in ("OMPI_COMM_WORLD_SIZE", "PMI_SIZE", "SLURM_NTASKS", "MPI_SIZE"):
+        val = os.environ.get(key)
+        if val is not None:
+            try:
+                return int(val)
+            except ValueError:
+                pass
+    return None
+
+
+BORG_SEEDS_FILE = "borg_seeds.json"
+
+
+def _seed_borg_for_rank(base_seed: int, runtime_dir: Optional[str]) -> int:
+    """Seed this rank's Borg library with base_seed + MPI rank.
+
+    Every rank seeds its own copy of the parallel library, so the islands differ
+    and a run with the same seed and rank layout is reproducible. Called after
+    Configuration.startMPI and right before solveMPI, so the MPI startup cannot
+    overwrite it. Rank 0 records the seeds in runtime_dir/borg_seeds.json."""
+    from solvers.moea.borg import Configuration
+
+    rank = _mpi_rank()
+    rank_seed = int(base_seed) + rank
+    Configuration.seed(rank_seed)
+    if rank == 0 and runtime_dir:
+        size = _mpi_size()
+        record = {
+            "base_seed": int(base_seed),
+            "rule": "base_seed + MPI rank",
+            "n_ranks": size,
+            "seeds": None if size is None else [int(base_seed) + r for r in range(size)],
+        }
+        with open(os.path.join(runtime_dir, BORG_SEEDS_FILE), "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=2)
+    return rank_seed
+
+
+def _borg_algorithm_kwargs(algorithm_class, moma_options: MomaOptions, seed) -> dict:
+    """Extra optimize() arguments for a MOMA run: the Borg seed, if opted in."""
+    borg_seed = moma_options.borg_seed(seed)
+    if borg_seed is not None and algorithm_class in (MSBorgMOEA, MMBorgMOEA):
+        return {"seed": borg_seed}
+    return {}
+
+
 class MSBorgMOEA(BorgMOEA):
     """Master–Slave Borg (islands = 1)."""
 
-    def __init__(self, problem, epsilons, population_size=None, **kwargs):
+    def __init__(self, problem, epsilons, population_size=None, seed=None, **kwargs):
+        # seed: None keeps Borg's own seeding (v1.1.0); otherwise every rank is
+        # seeded with seed + MPI rank (see _seed_borg_for_rank)
+        self.borg_seed = seed
         super().__init__(
             problem,
             epsilons,
@@ -93,7 +144,7 @@ class MSBorgMOEA(BorgMOEA):
             # borg_library_path="./libborgms.so",  # NOTE: For mac, use "./libborg.dylib", for linux use "./libborgms.so"
             borg_library_path=os.path.join(_dir, "solvers", "moea", "libborgms.so"),
             solve_settings={},
-            seed=None,  # keep Borg's internal RNG
+            seed=None,  # the serial seeding of BorgMOEA does not apply to MPI runs
             direct_evaluation=True,  # use the evaluation function registered in context
             **kwargs,
         )
@@ -119,6 +170,8 @@ class MSBorgMOEA(BorgMOEA):
 
         try:
             Configuration.startMPI()
+            if self.borg_seed is not None:
+                _seed_borg_for_rank(self.borg_seed, os.environ.get("BORG_RUNTIME_DIR"))
             borg_result = borg.solveMPI(
                 islands=1,
                 maxEvaluations=int(max_evaluations),
@@ -151,8 +204,11 @@ class MSBorgMOEA(BorgMOEA):
 class MMBorgMOEA(BorgMOEA):
     """Multi-Master Borg (requires islands*(workers+1)+1 MPI ranks)."""
 
-    def __init__(self, problem, epsilons, population_size=None, **kwargs):
+    def __init__(self, problem, epsilons, population_size=None, seed=None, **kwargs):
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
+        # seed: None keeps Borg's own seeding (v1.1.0); otherwise every rank is
+        # seeded with seed + MPI rank (see _seed_borg_for_rank)
+        self.borg_seed = seed
         super().__init__(
             problem,
             epsilons,
@@ -199,6 +255,8 @@ class MMBorgMOEA(BorgMOEA):
 
         try:
             Configuration.startMPI()
+            if self.borg_seed is not None:
+                _seed_borg_for_rank(self.borg_seed, runtime_dir)
             borg_result = borg.solveMPI(
                 islands=self._islands,
                 maxEvaluations=int(max_evaluations),
@@ -642,6 +700,7 @@ def run_optimization_momadps(
             convergence=convergence,
             population_size=population_size,
             algorithm=algorithm_class,
+            **_borg_algorithm_kwargs(algorithm_class, moma_options, seed),
         )
 
     if (
@@ -907,6 +966,7 @@ def run_single_agent_momadps(
             convergence=convergence,
             population_size=population_size,
             algorithm=algorithm_class,
+            **_borg_algorithm_kwargs(algorithm_class, moma_options, seed),
         )
 
     if (

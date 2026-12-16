@@ -23,6 +23,7 @@ The background of each fix is in the MOMA paper notes
 | `emission_control_growth_mode` | `"legacy"` | `"capped"` | 1 |
 | `rbf_parameter_layout` | `"legacy"` | `"named"` | 2 |
 | `regional_utility` | `"linear"` | `"isoelastic"` | 4 |
+| `borg_seed_mode` | `"none"` | `"seed_plus_rank"` | 5 |
 
 ## Fix 1: emission control rate in the start year and after
 
@@ -131,3 +132,25 @@ to 0.05 (3 to 10 with linear utility), so the welfare epsilon of 10 in the
 config does not fit this scale. The epsilons are set from a pilot run (fix 6).
 
 Whether to also run linear utility as a sensitivity analysis is still open.
+
+## Fix 5: Borg seeding
+
+`MSBorgMOEA` and `MMBorgMOEA` (`run_optimization.py`) never seeded the parallel
+Borg library, so the run seed only named files and folders. The Python wrapper
+(`solvers/moea/borg.py`) seeds the first library it loads with process id x
+time when it is imported, but the MPI classes then load `libborgms.so` or
+`libborgmm.so`, which nothing seeded. Runs were therefore not reproducible.
+
+With `"seed_plus_rank"`, the MOMA runners (`run_optimization_momadps`,
+`run_single_agent_momadps`) pass the run seed to the Borg algorithm, and every
+MPI rank seeds its library with seed + rank, so the islands differ and a run
+with the same seed and rank layout is reproducible. The seeding happens after
+`Configuration.startMPI` and right before `solveMPI`, so the MPI startup cannot
+overwrite it. Rank 0 writes the seeds to `borg_seeds.json` in the run folder
+(`BORG_RUNTIME_DIR`). With `"none"`, and in the NU runs, Borg seeds itself as
+in v1.1.0. `Configuration.seed(0)` now seeds with 0; before, it ignored 0 and
+used the clock.
+
+Open: check in the Borg C source on the cluster how `borgms` and `borgmm` seed
+themselves, in particular whether `BORG_Algorithm_ms_run` reseeds after the
+Python call. If it does, the seed has to be set another way.

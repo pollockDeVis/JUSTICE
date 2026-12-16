@@ -39,6 +39,15 @@ MAX_ANNUAL_GROWTH_RATE = 0.04
 MIN_EMISSION_CONTROL_RATE = 0.01
 
 
+class BorgSeedMode(str, Enum):
+    """How the MOMA Borg runs (MSBorgMOEA, MMBorgMOEA) are seeded."""
+
+    # v1.1.0: Borg seeds itself; the run seed only names files and folders.
+    NONE = "none"
+    # Every MPI rank is seeded with the run seed + its rank (run_optimization.py).
+    SEED_PLUS_RANK = "seed_plus_rank"
+
+
 class RbfParameterLayout(str, Enum):
     """How an agent's policy vector (centers, radii, weights in blocks) sets its RBF."""
 
@@ -63,12 +72,15 @@ class MomaOptions:
     # Fix 4: per-period utility of the regional welfare ("linear": v1.1.0,
     # "isoelastic": the elasticity of the welfare function, 1.45 for UTILITARIAN)
     regional_utility: str = RegionalUtility.LINEAR.value
+    # Fix 5: Borg seeding ("none": v1.1.0, "seed_plus_rank": run seed + MPI rank)
+    borg_seed_mode: str = BorgSeedMode.NONE.value
 
     def __post_init__(self):
         StartMode(self.emission_control_start_mode)
         GrowthMode(self.emission_control_growth_mode)
         RbfParameterLayout(self.rbf_parameter_layout)
         RegionalUtility(self.regional_utility)
+        BorgSeedMode(self.borg_seed_mode)
 
     @classmethod
     def from_dict(cls, values: Optional[Mapping[str, Any]]) -> "MomaOptions":
@@ -126,3 +138,9 @@ class MomaOptions:
         return welfare_function.calculate_spatially_disaggregated_welfare(
             macro_consumption_per_capita, utility=self.regional_utility
         )
+
+    def borg_seed(self, run_seed) -> Optional[int]:
+        """The seed to give the Borg algorithm, or None to keep Borg's own seeding."""
+        if run_seed is None or BorgSeedMode(self.borg_seed_mode) is BorgSeedMode.NONE:
+            return None
+        return int(run_seed)

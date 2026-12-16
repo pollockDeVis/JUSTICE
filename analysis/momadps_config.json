@@ -80,6 +80,7 @@
         "emission_control_start_mode": "clip",
         "emission_control_growth_mode": "capped",
         "rbf_parameter_layout": "named",
-        "regional_utility": "isoelastic"
+        "regional_utility": "isoelastic",
+        "borg_seed_mode": "seed_plus_rank"
     }
 }
