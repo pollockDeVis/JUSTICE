@@ -59,6 +59,7 @@ from solvers.moea.borg_platypus_adapter import (
     _ArchiveView,
     _AlgorithmStub,
     _create_intermediate_archives,
+    objective_signs_from_outcomes,
 )
 from platypus import Solution
 
@@ -130,7 +131,7 @@ class MSBorgMOEA(BorgMOEA):
             for s_borg in borg_result:
                 sol = Solution(self.problem)
                 sol.variables = list(s_borg.getVariables())
-                sol.objectives = list(s_borg.getObjectives())
+                sol.objectives = self._to_natural(s_borg.getObjectives())
                 if nconstr:
                     sol.constraints = list(s_borg.getConstraints())
                 self.result.append(sol)
@@ -210,7 +211,7 @@ class MMBorgMOEA(BorgMOEA):
             for s_borg in borg_result:
                 sol = Solution(self.problem)
                 sol.variables = list(s_borg.getVariables())
-                sol.objectives = list(s_borg.getObjectives())
+                sol.objectives = self._to_natural(s_borg.getObjectives())
                 if nconstr:
                     sol.constraints = list(s_borg.getConstraints())
                 self.result.append(sol)
@@ -404,7 +405,13 @@ def run_optimization_adaptive(
             outcome.name for outcome in model.outcomes
         ]
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
-        _create_intermediate_archives(directory_name, filename, islands, header)
+        _create_intermediate_archives(
+            directory_name,
+            filename,
+            islands,
+            header,
+            objective_signs=objective_signs_from_outcomes(model.outcomes),
+        )
 
     return results
 
@@ -640,7 +647,13 @@ def run_optimization_momadps(
     ):
         header = lever_names + outcome_names
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
-        _create_intermediate_archives(directory_name, filename, islands, header)
+        _create_intermediate_archives(
+            directory_name,
+            filename,
+            islands,
+            header,
+            objective_signs=objective_signs_from_outcomes(model.outcomes),
+        )
 
     return results
 
@@ -896,7 +909,13 @@ def run_single_agent_momadps(
     ):
         header = lever_names + outcome_names
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
-        _create_intermediate_archives(directory_name, filename, islands, header)
+        _create_intermediate_archives(
+            directory_name,
+            filename,
+            islands,
+            header,
+            objective_signs=objective_signs_from_outcomes(model.outcomes),
+        )
 
     return results
 
