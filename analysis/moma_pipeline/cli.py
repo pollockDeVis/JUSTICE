@@ -109,6 +109,26 @@ def parser() -> argparse.ArgumentParser:
     _add_optimizer_arguments(
         p, "evaluations per island (default: the game's nfe_per_island)"
     )
+
+    for name, text in [
+        ("reference", "merge the final archives: front and reference set"),
+        ("candidates", "the five candidates (exit 3 if no coarse filter leaves five)"),
+        ("equilibria", "Pareto-Nash set, focal profiles, indicators I1 to I4"),
+        ("convergence", "hypervolume curves (a stub for now)"),
+        ("bundle", "tar the files under 5 MB of the run folder"),
+    ]:
+        p = stages.add_parser(name, help=text)
+        p.add_argument("--run", type=_path, required=True)
+
+    p = stages.add_parser("payoff", help="payoff table of the 5^5 profiles")
+    p.add_argument("--run", type=_path, required=True)
+    p.add_argument(
+        "--workers",
+        type=int,
+        required=True,
+        help="worker processes; always give it, since cpu_count() sees the whole node",
+    )
+    p.add_argument("--chunksize", type=int, default=8)
     return top
 
 
@@ -127,7 +147,19 @@ def run(args: argparse.Namespace) -> int:
         return opt.epsilons(args.run)
     if args.stage == "joint":
         return opt.joint(args.run, args.seed, args.nfe, _settings(args))
-    raise AssertionError(args.stage)
+
+    from analysis.moma_pipeline import postprocess as post
+
+    if args.stage == "payoff":
+        return post.payoff(args.run, args.workers, chunksize=args.chunksize)
+    stages = {
+        "reference": post.reference,
+        "candidates": post.candidates,
+        "equilibria": post.equilibria,
+        "convergence": post.convergence,
+        "bundle": post.bundle,
+    }
+    return stages[args.stage](args.run)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

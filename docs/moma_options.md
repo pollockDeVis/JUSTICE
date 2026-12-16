@@ -331,7 +331,7 @@ welfare (B5).
 - Under `mpirun` every rank runs the command; only rank 0 writes files. A
   serial stage started under `mpirun` does its work on rank 0 only.
 
-### Stages so far
+### Stages
 
 | Stage | Does |
 |---|---|
@@ -341,12 +341,57 @@ welfare (B5).
 | `seeds --game` | Prints the seeds of the game, space-separated. |
 | `joint --run --seed [--nfe] [--max-time-hours]` | `run_optimization_momadps` with `config.json` into `02_joint/seed_<s>`. Needs the `epsilons` stage; refuses a seed the game does not list. |
 
+| `reference --run` | Needs every seed's `joint`. Merges the final archives of all seeds: the last snapshot of each island and the archive the optimizer returned, with the columns `seed` and `source` added. `front.csv` = epsilon-nondominated at the run's epsilons (`eps_sort`, welfare maximized); `reference_set.csv` = the same with one tenth of the welfare epsilons and 0.001 for the fraction. `reference.json` has the sizes. |
+| `candidates --run` | The coarse filters of notebook section 1b (`pilot_epsilons`: welfare shares 0.05 to 1.00, fraction steps 0.02 to 0.40) on the front. Among the filters that leave exactly five policies, the smallest welfare share, then the smallest fraction step. `candidates.csv` = those five rows in front order: the five strategies of every region, action 0 to 4. If no filter leaves five: `filter_grid.csv` (the count per cell), `NEEDS_DECISION`, exit code 3. |
+| `payoff --run --workers N` | `run_5pow5_payoff_table` on `candidates.csv` with `config.json` and N worker processes (always given: `cpu_count()` counts the whole node). The rows are then sorted by profile, each line kept as written, so the table and the numbering of the equilibria do not depend on the order in which the workers finished. |
+| `equilibria --run` | `pareto_nash_set` and `undominated_equilibria` on the payoff table. `pareto_nash.csv` numbers the equilibria 0, 1, ... in payoff-table order (column `payoff_row`: the row in the payoff table); the focal profiles and the single-agent runs refer to these rows. Writes `focal_profiles.json` and `indicators.json` (below), and simulates the focal profiles into `simulations/` with `simulate_nash_profiles_by_row_index` (the datasets of notebook section 3). |
+| `convergence --run` | A stub this week: writes only `DONE`; the hypervolume curves come in January. Deletes nothing. |
+| `bundle --run` | Tars every file under 5 MB of the run folder into `results_<game>.tar.gz`. Always rebuilt, since the single-agent runs add files after the driver. |
+
 `pilot` and `joint` also take `--optimizer` (`MMBorgMOEA` by default;
 `EpsNSGAII` runs serially, for tests), `--population-size` (100),
 `--snapshot-every` (1,000) and `--log-evaluations`. With MM-Borg they set
 `BORG_ISLANDS` from the game block, and fail if the environment already holds
 another value. After the run, rank 0 writes `final_archive.csv` (the
 archive the optimizer returns) and `epsilon_progress.csv`.
+
+### Focal profiles and indicators
+
+The focal profiles are chosen among the undominated equilibria, in the order of
+the single-agent stage's `--profile`:
+
+0. the profile in which all five regions play the same candidate (if several,
+   the lowest fraction). If there is none, the equilibrium whose fraction is
+   nearest the median fraction, and `focal_profiles.json` records
+   `"uniform_in_pn_star": 0`, so the chain does not stop;
+1. the lowest fraction;
+2. the highest fraction.
+
+Ties go to the lowest row of `pareto_nash.csv`.
+
+`indicators.json`:
+
+- I1: the number of profiles, of Pareto-Nash equilibria and of undominated
+  equilibria;
+- I2: the minimum, median and maximum fraction over the undominated
+  equilibria, and how many are below 0.5;
+- I3: every undominated equilibrium simulated with the config's climate
+  members; per macro region the abatement cost as a share of gross output
+  (the sum over the member regions of `abatement_cost` over the sum of
+  `gross_economic_output`, mean over 2025 to 2100 and the SOWs). An
+  equilibrium is `capacity_based` if R5OECD's share is the highest or second
+  highest and R5MAF's the lowest or second lowest; the count is reported;
+- I4: which of the five uniform profiles are Pareto-Nash equilibria, and which
+  are undominated.
+
+On the payoff table of the December runs
+(`PROCESSED_DATA_ECR_FIX/payoff_table_5x5x5x5x5.csv`, not in git) the stage
+gives 3,125 profiles, 99 equilibria, 80 undominated, fractions 0.38 to 0.60
+with median 0.48, 47 below 0.5, and the focal rows 98 (profile 4,4,4,4,4),
+10 (0,1,4,3,2) and 58 (3,3,3,2,0), as checked by hand on 16 December
+(`tests/test_moma_postprocess.py`, skipped where the file is absent). The
+tests also check the equilibria against a brute-force reading of the
+definitions on a synthetic table.
 
 ### Settings of the parallel Borg
 

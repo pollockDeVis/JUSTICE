@@ -16,7 +16,9 @@ Last updated: 2026-12-16.
     (`regional_time_preference`);
   - [x] B2 run folder, manifest, Borg `maxTime`, stages `pilot` and `joint`
     (`analysis/moma_pipeline`, `analysis/games/g0`, `g1`, `g1m`);
-  - B3 post-processing stages; B4 SLURM scripts and `status.sh`;
+  - [x] B3 post-processing stages (`reference`, `candidates`, `payoff`,
+    `equilibria`, `convergence` stub, `bundle`);
+  - B4 SLURM scripts and `status.sh`;
   - B6 single-agent stage and verdict; B5 decile welfare; B7 re-evaluation
     on 1001 members.
   Launches on DelftBlue by Saturday 19 December.

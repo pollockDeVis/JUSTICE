@@ -48,6 +48,11 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   evaluations by default; the evaluation log for the seeding check is written
   in Python, because `libborgmm.so` has no `output_evaluations`
   ([docs](../docs/moma_options.md#the-rerun-pipeline)).
+- 2026-12-16: the `payoff` stage sorts the payoff table by profile, so the
+  equilibria in `pareto_nash.csv` are numbered the same for the same inputs;
+  without a uniform profile among the undominated equilibria, focal profile 0
+  is the one nearest the median fraction (lowest row on ties), as the build
+  brief asks (B3, [docs](../docs/moma_options.md#focal-profiles-and-indicators)).
 - 2026-12-16: region-specific MOMA options are written by macro-region name;
   a missing or unknown name is an error, and the model's order is the key
   order of `R5_regions.json`. The first is `regional_time_preference` (B1 of

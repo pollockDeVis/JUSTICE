@@ -13,7 +13,6 @@ written by macro-region name (MomaOptions).
 from __future__ import annotations
 
 import json
-import tarfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -213,6 +212,11 @@ def evaluate(
 # --------------------------------------------------------------------------------
 # Archives
 # --------------------------------------------------------------------------------
+def read_archive(path: Path | str) -> pd.DataFrame:
+    """An archive CSV, with every float read back exactly as written."""
+    return pd.read_csv(path, float_precision="round_trip")
+
+
 def island_final_archives(folder: Path) -> tuple[list[pd.DataFrame], str]:
     """The final archive of each island of an optimization folder: the last
     snapshot of mm_intermediate/mm_<i>/<nfe>.csv (MM-Borg). Without island
@@ -232,20 +236,37 @@ def island_final_archives(folder: Path) -> tuple[list[pd.DataFrame], str]:
         for island in island_dirs:
             snapshots = [p for p in island.glob("*.csv") if p.stem.isdigit()]
             if snapshots:
-                islands.append(pd.read_csv(max(snapshots, key=lambda p: int(p.stem))))
+                islands.append(read_archive(max(snapshots, key=lambda p: int(p.stem))))
     if islands:
         return islands, "island snapshots"
     final = folder / FINAL_ARCHIVE
     if not final.is_file():
         raise StageFailed(f"no island snapshots and no {FINAL_ARCHIVE} in {folder}")
-    return [pd.read_csv(final)], FINAL_ARCHIVE
+    return [read_archive(final)], FINAL_ARCHIVE
 
 
-def final_archive(folder: Path) -> pd.DataFrame:
-    path = Path(folder) / FINAL_ARCHIVE
-    if not path.is_file():
-        raise StageFailed(f"{path} is missing")
-    return pd.read_csv(path)
+def final_archives(folder: Path) -> list[tuple[str, pd.DataFrame]]:
+    """Every final archive of an optimization folder, labelled: the last snapshot of
+    each island ("island_<i>", MM-Borg) and the archive the optimizer returned
+    ("final")."""
+    folder = Path(folder)
+    archives = []
+    intermediate = folder / INTERMEDIATE
+    if intermediate.is_dir():
+        for island in sorted(
+            intermediate.glob("mm_*"), key=lambda d: int(d.name.split("_")[1])
+        ):
+            snapshots = [p for p in island.glob("*.csv") if p.stem.isdigit()]
+            if snapshots:
+                last = max(snapshots, key=lambda p: int(p.stem))
+                archives.append(
+                    (f"island_{island.name.split('_')[1]}", read_archive(last))
+                )
+    if (folder / FINAL_ARCHIVE).is_file():
+        archives.append(("final", read_archive(folder / FINAL_ARCHIVE)))
+    if not archives:
+        raise StageFailed(f"no archive in {folder}")
+    return archives
 
 
 def save_results(results: Any, folder: Path) -> None:
@@ -257,24 +278,6 @@ def save_results(results: Any, folder: Path) -> None:
     pd.DataFrame(results).to_csv(folder / FINAL_ARCHIVE, index=False)
     if convergence is not None:
         pd.DataFrame(convergence).to_csv(folder / "epsilon_progress.csv", index=False)
-
-
-def latest_archive_from_tar(path: Path) -> pd.DataFrame:
-    """The last archive the EMA ArchiveLogger wrote into its tar.gz."""
-    with tarfile.open(path, "r:*") as tar:
-        members = [
-            m
-            for m in tar.getmembers()
-            if m.isfile()
-            and Path(m.name).suffix == ".csv"
-            and Path(m.name).stem.isdigit()
-        ]
-        if not members:
-            raise StageFailed(f"no archives in {path}")
-        last = max(members, key=lambda m: int(Path(m.name).stem))
-        handle = tar.extractfile(last)
-        assert handle is not None
-        return pd.read_csv(handle)
 
 
 def objective_values(archives: Sequence[pd.DataFrame]) -> np.ndarray:
