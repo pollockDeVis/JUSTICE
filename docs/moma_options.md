@@ -178,3 +178,30 @@ about 0.57 s after (median of 7, about 11% less); `run_momadps_policy` with all
 
 `run_momadps_policy` builds the model without the config's climate members, so
 it re-simulates with all 1001 members, unlike the other MOMA sites.
+
+## Fix 8: hypervolume with maximized objectives
+
+Not an option of the MOMA sites, but a correction of the convergence indicator
+(`solvers/convergence/hypervolume.py`). `calculate_hypervolume_from_archives`
+scaled the objectives to [0, 1] and passed them to DEAP's hypervolume, which
+assumes that every objective is minimized. The flip of maximized objectives was
+commented out, so for MOMA the five welfare objectives were treated as
+minimized: raising every welfare by 0.5 lowered the hypervolume (known issue 5).
+Maximized objectives are now turned into minimization (1 - scaled value).
+Problems that minimize every objective, such as NU, give exactly the same
+numbers as before. Callers that declared maximized objectives (MOMA, and the
+npj analysis) now get different, corrected numbers.
+
+Normalization. By default the scaler is fitted on the global reference set, as
+before. For MOMA that box leaves most island solutions outside (3% to 18% of
+each island's final solutions were inside it), so the indicator says little.
+`normalization_bounds=(lower, upper)` sets the box explicitly, in the units of
+the objectives; the reference point is then its worst corner (1 in every scaled
+objective). `objective_bounds_from_archives` gives bounds over all checkpoints
+of the given archives (for example all islands of a run) and the reference set,
+so every solution is inside. Use the same bounds for every island of a run so
+the curves are comparable.
+
+Tests: improving a solution never lowers the hypervolume, with either
+normalization; raising every welfare by 0.5 raises it (and lowered it without
+the flip); all-minimized problems reproduce the v1.1.0 computation exactly.
