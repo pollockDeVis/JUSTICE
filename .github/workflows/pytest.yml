@@ -28,6 +28,10 @@ jobs:
       - name: Install the locked environment
         run: uv sync --locked
 
+      # The same hooks as on every commit (ruff, basedpyright, file checks, gitleaks)
+      - name: Run the pre-commit hooks
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+
       # The full-ensemble tests need about 6 GB of memory each
       - name: Run the tests
         run: uv run pytest

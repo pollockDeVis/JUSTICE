@@ -1,0 +1,72 @@
+# The hooks run on every commit and on the commit message (`uv run pre-commit
+# install` once per clone) and in CI over every tracked file. ruff and basedpyright
+# run from the uv environment, so their versions are the ones in uv.lock.
+#
+# ruff and basedpyright cover the core model only for now (justice-v2 restructure);
+# keep the pattern below in step with [tool.ruff] include and [tool.basedpyright]
+# include in pyproject.toml. ruff checks every file it is given, so the pattern is
+# needed here as well.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (core model)
+        entry: uv run ruff check --fix
+        language: system
+        files: &core '^justice/(__init__\.py|model\.py|(abatement|climate|damage|economy|emissions|objectives|welfare)/.*\.py)$'
+        require_serial: true
+      - id: ruff-format
+        name: ruff format (core model)
+        entry: uv run ruff format
+        language: system
+        files: *core
+        require_serial: true
+      - id: basedpyright
+        name: basedpyright (core model)
+        entry: uv run basedpyright
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
+        require_serial: true
+
+      # AGENTS.md: no AI attribution in commit messages.
+      - id: no-ai-attribution
+        name: No AI attribution lines in the commit message
+        entry: '^(co-authored-by|claude-session):'
+        language: pygrep
+        args: [--ignore-case]
+        stages: [commit-msg]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ['--maxkb=1024']
+      - id: check-merge-conflict
+      - id: check-yaml
+        # --unsafe: syntax only, so mkdocs.yml may hold Python-specific tags.
+        args: ['--unsafe']
+      - id: check-toml
+      - id: check-json
+      # The whitespace fixers cover the core model, the tests, the docs and the
+      # top-level config files for now (core first; the rest joins when it is
+      # restructured), and leave data and notebooks alone.
+      - id: end-of-file-fixer
+        files: &tidy '^(justice/(__init__\.py|model\.py|(abatement|climate|damage|economy|emissions|objectives|welfare)/)|tests/|docs/|\.github/|[^/]+\.(toml|ya?ml|md)$)'
+        exclude: &data '(^data/|\.(ipynb|csv|json|npy|npz|h5|hdf5|xlsx|gdx|svg|tar\.gz|zip)$)'
+      - id: trailing-whitespace
+        args: ['--markdown-linebreak-ext=md']
+        files: *tidy
+        exclude: *data
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+        files: *tidy
+        exclude: *data
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks

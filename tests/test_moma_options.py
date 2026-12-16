@@ -255,4 +255,3 @@ def test_site_computes_regional_welfare_through_the_options(
         model.data["consumption_per_capita"] * population, region_to_macro
     ) / aggregate_by_macro_region(population, region_to_macro)
     np.testing.assert_allclose(macro_cpc, weighted, rtol=1e-12)
-
