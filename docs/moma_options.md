@@ -374,7 +374,9 @@ steps). On load they are ordered as the model's regions, interpolated linearly
 to the model's years, held at the 2100 value after 2100, and divided by their
 sum per region and year (two raw cells do not sum to 1: `sui` 2015, 1.0548,
 and `golf57` 2015, 1.0109). Their order is kept as given: in 136 of the 1,026
-region-years a decile has a smaller share than the one below it.
+region-years a decile has a smaller share than the one below it. They are
+published in this repository with Palok's agreement (2026-12-16); work that
+uses them cites RICE50x as their source.
 
 **Options without a default.** `damage_income_elasticity`,
 `damage_gain_income_elasticity` and `decile_floor_rebalancing` must be set in

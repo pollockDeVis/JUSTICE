@@ -84,6 +84,10 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
 - 2026-12-16: candidate experiments: different discounting for developed and
   for developing or vulnerable regions, and inequality within regions over
   consumption deciles as in RICE50x; Fable assesses both (user).
+- 2026-12-16: the RICE50x decile shares
+  (`data/input/decile_shares_ssp2_ed57.csv`) are published in the JUSTICE
+  repository; the docs name the source, and work that uses them cites
+  RICE50x (user).
 - 2026-12-16: the main argument stays: the case for sanctions in climate
   clubs is an artefact of the modelling assumptions (user).
 - 2026-12-16: re-evaluation and post-processing run on the HPC, chained
