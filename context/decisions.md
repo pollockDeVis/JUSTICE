@@ -105,6 +105,9 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
 
 ## Agents
 
+- 2026-12-16: `AGENTS.md`, `CLAUDE.md`, `.claude/` and `context/` stay in
+  `justice-v2` as they are for now; their wording is not neutralized before
+  the push (user).
 - 2026-12-16: **golden rule**: every commit is authored and committed by
   Palok (`PBiswas <p.biswas@tudelft.nl>`), never by Claude or any other AI,
   and commit messages describe the change only: no co-author or session

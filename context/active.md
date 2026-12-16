@@ -8,16 +8,22 @@ Last updated: 2026-12-16.
 
 ## Now
 
-- [ ] Fable's review: the user gives Fable `dev-notes/fable/PROMPT.md`; Fable
-  writes its plan to `dev-notes/fable/` (MOMA first, then v2).
+- [ ] Build the MOMA rerun pipeline on a new branch `moma-rerun` from
+  `justice-v2`, task by task as in the build brief
+  `dev-notes/fable/01b_moma_build_brief.md` (git-ignored; plan and reasons in
+  `01_moma_plan.md`, findings in `00_review.md`):
+  - B1 pure rate of time preference per region;
+  - B2 run folder, manifest, Borg `maxTime`, stages `pilot` and `joint`;
+  - B3 post-processing stages; B4 SLURM scripts and `status.sh`;
+  - B6 single-agent stage and verdict; B5 decile welfare; B7 re-evaluation
+    on 1001 members.
+  Launches on DelftBlue by Saturday 19 December.
 
 ## Next
 
-- [ ] The MOMA paper first: experiments, HPC set-up, pilots, launches before
-  the Christmas break, the joint run, re-evaluation on the HPC, submission in
-  January 2027 ([features/moma_rerun.md](features/moma_rerun.md)).
-- [ ] Bring what lasts from Fable's plan into `context/` (decisions, roadmap,
-  the MOMA brief).
+- [ ] Bring what lasts from the review into `context/` as each task lands
+  (decisions, [features/moma_rerun.md](features/moma_rerun.md), roadmap).
+- [ ] After the break: analysis, figures and submission in January 2027.
 - [ ] Push `nu-region-mapping-fix`, `fixes-v1.2` and `justice-v2` when the
   user says so. `justice-v2` needs `--force-with-lease`: its first commit
   (`269a9cf` on GitHub) was rewritten as `9e8f76a`.
