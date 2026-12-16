@@ -5,6 +5,7 @@ Derived from RICE50 model which is based on Berger et al. (2020).
 * Berger, Loic, and Johannes Emmerling (2020): Welfare as Equity Equivalents, Journal of Economic Surveys 34, no. 4 (26 August 2020): 727-752. https://doi.org/10.1111/joes.12368.
 """
 
+from enum import Enum
 from typing import Any
 import numpy as np
 from justice.objectives.objective_functions import (
@@ -12,6 +13,13 @@ from justice.objectives.objective_functions import (
 )
 
 SMALL_NUMBER = 1e-6  # Small number to avoid division by zero or log of zero
+
+
+class RegionalUtility(str, Enum):
+    """The per-period utility of calculate_spatially_disaggregated_welfare."""
+
+    LINEAR = "linear"  # v1.1.0: consumption per capita itself (elasticity 0)
+    ISOELASTIC = "isoelastic"  # utility_function with the elasticity of marginal utility
 
 
 # TODO: Need to change the name of this class to a more general name
@@ -189,11 +197,19 @@ class SocialWelfareFunction:
         )
 
     def calculate_spatially_disaggregated_welfare(
-        self, consumption_per_capita, **kwargs
+        self, consumption_per_capita, utility=RegionalUtility.LINEAR, **kwargs
     ):
         """
-        This method calculates the welfare.
+        This method calculates the welfare of each region: the discounted sum over
+        time of (per-period utility - 1), with the states of the world aggregated
+        first.
+
+        utility "linear" (default, v1.1.0) uses the consumption per capita itself.
+        "isoelastic" applies utility_function with this welfare function's
+        elasticity of marginal utility of consumption, as calculate_welfare does
+        for the global welfare; the result is then negative for elasticities above 1.
         """
+        utility = RegionalUtility(utility)
         # Use np.maximum instead of np.where to be more efficient
         consumption_per_capita = np.maximum(consumption_per_capita, SMALL_NUMBER)
 
@@ -217,9 +233,17 @@ class SocialWelfareFunction:
             states_aggregated_consumption_per_capita
         )
 
+        if utility is RegionalUtility.ISOELASTIC:
+            per_period_utility = self.utility_function(
+                states_aggregated_consumption_per_capita,
+                self.elasticity_of_marginal_utility_of_consumption,
+            )
+        else:
+            per_period_utility = states_aggregated_consumption_per_capita
+
         # Need to apply the discount rate over time dimension.
         spatially_disaggregated_welfare = (
-            states_aggregated_consumption_per_capita - 1
+            per_period_utility - 1
         ) * discount_rate[None, :]
 
         # Calculate the welfare by summing across the temporal axis

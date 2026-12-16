@@ -314,10 +314,8 @@ class NashProfileSimulator:
         datasets = self.model.evaluate()
         datasets["constrained_emission_control_rate"] = self.constrained_ecr.copy()
 
-        spatial_welfare = (
-            self.model.welfare_function.calculate_spatially_disaggregated_welfare(
-                self.macro_cpc_hist
-            )
+        spatial_welfare = self.moma_options.regional_welfare(
+            self.model.welfare_function, self.macro_cpc_hist
         )
         frac = fraction_of_ensemble_above_threshold(
             temperature=datasets["global_temperature"],

@@ -1927,10 +1927,8 @@ def run_momadps_policy(
     datasets["macro_consumption_history"] = macro_consumption_history
     datasets["regional_emission_control_rate"] = regional_emission_control_rate
 
-    spatially_disaggregated_welfare = (
-        model.welfare_function.calculate_spatially_disaggregated_welfare(
-            macro_consumption_history
-        )
+    spatially_disaggregated_welfare = moma_options.regional_welfare(
+        model.welfare_function, macro_consumption_history
     )
 
     fraction_above_threshold = fraction_of_ensemble_above_threshold(

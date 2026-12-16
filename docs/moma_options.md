@@ -22,6 +22,7 @@ The background of each fix is in the MOMA paper notes
 | `emission_control_start_mode` | `"rescale"` | `"clip"` | 1 |
 | `emission_control_growth_mode` | `"legacy"` | `"capped"` | 1 |
 | `rbf_parameter_layout` | `"legacy"` | `"named"` | 2 |
+| `regional_utility` | `"linear"` | `"isoelastic"` | 4 |
 
 ## Fix 1: emission control rate in the start year and after
 
@@ -96,3 +97,37 @@ policies responded almost only to the temperature (known issue 1). The
 temperature clips at 1 only in the no-mitigation run, from 2094 in one SOW and
 almost only after 2100. The temperature change passes 0.25 °C from 2040 in a few
 no-mitigation SOWs.
+
+## Fix 4: regional welfare with declining marginal utility
+
+The MOMA objectives are the welfare of each macro region,
+`calculate_spatially_disaggregated_welfare`
+(`justice/welfare/social_welfare_function.py`): the discounted sum over the
+years of (per-period utility - 1), with the states of the world averaged first
+(risk aversion 0). In v1.1.0 (`"linear"`) the per-period utility is the
+consumption per capita itself, that is linear utility (elasticity 0), although
+the UTILITARIAN parameters set an elasticity of marginal utility of 1.45, which
+the global welfare applies (known issue 3).
+
+With `"isoelastic"`, the per-period utility is `utility_function(c, 1.45)` =
+c^(1 - 1.45) / (1 - 1.45), the same isoelastic utility the global welfare
+applies to the equally distributed equivalent consumption, followed by the same
+- 1 and discounting (pure rate of time preference 1.5%). The elasticity comes
+from the welfare function, so it follows the UTILITARIAN defaults
+(`config/default_parameters.py`).
+
+Unit: the macro consumption per capita the MOMA sites pass is the
+population-weighted mean of the model's consumption per capita (1e3 x
+consumption / population, thousand USD per person), the quantity the global
+welfare receives. So 1.45 means the same as in the NU and npj papers. The site
+tests check this at every MOMA site.
+
+Scale: with elasticity 1.45 the regional welfare is negative, about -93 to -110
+for random policies (SSP245, 50 climate members, Dec 16, 2026), against about
+1,650 to 3,400 with linear utility. Higher is still better, and the Borg
+adapter handles maximized negative objectives (direction fix), so no `abs()` is
+applied. Across four random policies each region's welfare varied by only 0.02
+to 0.05 (3 to 10 with linear utility), so the welfare epsilon of 10 in the
+config does not fit this scale. The epsilons are set from a pilot run (fix 6).
+
+Whether to also run linear utility as a sensitivity analysis is still open.

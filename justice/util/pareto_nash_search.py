@@ -378,8 +378,8 @@ def _simulate_profile(
 
     ds = model.evaluate()
 
-    welfare_vec = model.welfare_function.calculate_spatially_disaggregated_welfare(
-        macro_cpc_hist
+    welfare_vec = _G["moma_options"].regional_welfare(
+        model.welfare_function, macro_cpc_hist
     )
     welfare_vec = np.asarray(welfare_vec, dtype=np.float64)
 

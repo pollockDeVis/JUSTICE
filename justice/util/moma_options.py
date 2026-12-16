@@ -30,6 +30,7 @@ from justice.util.emission_control_constraint import (
     GrowthMode,
     StartMode,
 )
+from justice.welfare.social_welfare_function import RegionalUtility
 
 CONFIG_KEY = "moma_options"
 
@@ -59,11 +60,15 @@ class MomaOptions:
     emission_control_growth_mode: str = GrowthMode.LEGACY.value
     # Fix 2: RBF parameter layout ("legacy": v1.1.0, "named": as the levers are named)
     rbf_parameter_layout: str = RbfParameterLayout.LEGACY.value
+    # Fix 4: per-period utility of the regional welfare ("linear": v1.1.0,
+    # "isoelastic": the elasticity of the welfare function, 1.45 for UTILITARIAN)
+    regional_utility: str = RegionalUtility.LINEAR.value
 
     def __post_init__(self):
         StartMode(self.emission_control_start_mode)
         GrowthMode(self.emission_control_growth_mode)
         RbfParameterLayout(self.rbf_parameter_layout)
+        RegionalUtility(self.regional_utility)
 
     @classmethod
     def from_dict(cls, values: Optional[Mapping[str, Any]]) -> "MomaOptions":
@@ -113,4 +118,11 @@ class MomaOptions:
             values[:n_centers],
             values[n_centers : n_centers + n_radii],
             values[n_centers + n_radii :],
+        )
+
+
+    def regional_welfare(self, welfare_function, macro_consumption_per_capita):
+        """The welfare of each macro region (the MOMA objectives)."""
+        return welfare_function.calculate_spatially_disaggregated_welfare(
+            macro_consumption_per_capita, utility=self.regional_utility
         )

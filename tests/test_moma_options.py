@@ -17,6 +17,7 @@ from justice.util.moma_options import (
     MomaOptions,
     RbfParameterLayout,
 )
+from justice.welfare.social_welfare_function import RegionalUtility
 from solvers.emodps.rbf import RBF
 
 V110 = MomaOptions()
@@ -24,6 +25,7 @@ OPTED_IN = {
     "emission_control_start_mode": "clip",
     "emission_control_growth_mode": "capped",
     "rbf_parameter_layout": "named",
+    "regional_utility": "isoelastic",
 }
 
 
@@ -31,6 +33,7 @@ def test_defaults_are_the_v110_behavior():
     assert V110.emission_control_start_mode == StartMode.RESCALE.value
     assert V110.emission_control_growth_mode == GrowthMode.LEGACY.value
     assert V110.rbf_parameter_layout == RbfParameterLayout.LEGACY.value
+    assert V110.regional_utility == RegionalUtility.LINEAR.value
 
 
 def test_a_config_without_options_runs_as_v110():
@@ -90,6 +93,19 @@ def test_named_layout_uses_the_blocks_as_named():
 def test_named_layout_refuses_a_vector_of_the_wrong_length():
     with pytest.raises(ValueError, match="policy values"):
         MomaOptions(rbf_parameter_layout="named").set_rbf_policy(RBF(5, 3, 1), np.ones(10))
+
+
+# --- fix 4: regional welfare ----------------------------------------------------
+class _WelfareFunction:
+    def calculate_spatially_disaggregated_welfare(self, consumption_per_capita, utility):
+        return utility
+
+
+def test_regional_welfare_passes_the_utility_on():
+    assert V110.regional_welfare(_WelfareFunction(), None) == "linear"
+    assert MomaOptions(regional_utility="isoelastic").regional_welfare(
+        _WelfareFunction(), None
+    ) == "isoelastic"
 
 
 # --------------------------------------------------------------------------------
@@ -205,3 +221,36 @@ def test_site_sets_its_rbfs_through_the_options(
     # the vector holds agent 0's centers, radii and weights in blocks (atol: one
     # value may differ in the last bit after run_momadps_policy's CSV round trip)
     np.testing.assert_allclose(vector, _first_agent_policy(site, config), rtol=0, atol=1e-15)
+
+
+@OPTIONS
+@SITE
+def test_site_computes_regional_welfare_through_the_options(
+    site, options, monkeypatch, reset_models, tmp_path
+):
+    """Also checks the unit: the macro consumption per capita a site passes is the
+    population-weighted mean of the model's consumption per capita, which the
+    global welfare receives (thousand USD per person)."""
+    from justice.model import JUSTICE
+    from justice.util.regional_configuration import aggregate_by_macro_region
+
+    seen = []
+
+    def spy(self, welfare_function, macro_consumption_per_capita):
+        seen.append((self, np.array(macro_consumption_per_capita, copy=True)))
+        raise _Stop
+
+    monkeypatch.setattr(MomaOptions, "regional_welfare", spy)
+    with pytest.raises(_Stop):
+        site(moma_sites.small_config(options), tmp_path)
+    (used_options, macro_cpc), = seen
+    assert used_options == MomaOptions.from_dict(options)
+
+    model = JUSTICE._instance
+    region_to_macro, _ = moma_sites.macro_mapping()
+    population = model.economy.get_population()
+    weighted = aggregate_by_macro_region(
+        model.data["consumption_per_capita"] * population, region_to_macro
+    ) / aggregate_by_macro_region(population, region_to_macro)
+    np.testing.assert_allclose(macro_cpc, weighted, rtol=1e-12)
+

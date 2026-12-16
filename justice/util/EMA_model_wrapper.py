@@ -388,10 +388,8 @@ def model_wrapper_momadps(**kwargs):
 
     datasets = model.evaluate()
 
-    spatially_disaggregated_welfare = (
-        model.welfare_function.calculate_spatially_disaggregated_welfare(
-            macro_consumption_per_capita_history
-        )
+    spatially_disaggregated_welfare = moma_options.regional_welfare(
+        model.welfare_function, macro_consumption_per_capita_history
     )
 
     fraction_above_threshold = fraction_of_ensemble_above_threshold(
@@ -609,8 +607,8 @@ def model_wrapper_momadps_single_agent(**kwargs):
 
     datasets = model.evaluate()
 
-    spatial_welfare = model.welfare_function.calculate_spatially_disaggregated_welfare(
-        macro_consumption_per_capita_history
+    spatial_welfare = moma_options.regional_welfare(
+        model.welfare_function, macro_consumption_per_capita_history
     )
     agent_welfare = float(spatial_welfare[variable_macro_index])
 

@@ -79,6 +79,7 @@
     "moma_options": {
         "emission_control_start_mode": "clip",
         "emission_control_growth_mode": "capped",
-        "rbf_parameter_layout": "named"
+        "rbf_parameter_layout": "named",
+        "regional_utility": "isoelastic"
     }
 }
