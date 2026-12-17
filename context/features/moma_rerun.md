@@ -69,6 +69,9 @@ done. Budget: 100 lines.
 - BeeGFS (`/scratch`, `/home`) is slow per file (tens of ms) and the compute
   nodes cache almost none of it: never run Python from an environment on
   scratch; jobs use the local runtime (`runtime.tar`, `runtime.sh`).
+- A plain Python (the runtime) reads `~/.local/lib/python3.10/site-packages`
+  before its own packages: jobs export `PYTHONNOUSERSITE=1` (an old scipy
+  there shadowed the locked one in the smoke job).
 - uv's own Python install stalls on scratch; `setup_remote.sh` uses curl and
   tar. Login-node internet is fast (43 MB/s).
 - Never edit a script while bash runs it (bash reads it as it goes): the

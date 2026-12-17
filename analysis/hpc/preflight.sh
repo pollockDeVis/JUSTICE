@@ -55,13 +55,20 @@ check_runtime() {  # runtime.tar unpacks and runs the pipeline on its own
     local dir
     dir=$(mktemp -d "${TMPDIR:-/tmp}/moma_preflight_XXXXXX") || return 1
     tar -xf "$REPO/runtime.tar" -C "$dir" \
-        && (cd "$dir/code" && ../python/bin/python3.10 -m analysis.moma_pipeline seeds \
+        && (cd "$dir/code" && export PYTHONNOUSERSITE=1 \
+            && ../python/bin/python3.10 -c '
+import os, sys, numpy, scipy, pandas, justice, ema_workbench, platypus
+root = os.path.realpath(sys.argv[1])
+outside = [m.__name__ for m in (numpy, scipy, pandas, justice, ema_workbench, platypus)
+           if not os.path.realpath(m.__file__).startswith(root)]
+sys.exit("loaded from outside the runtime: " + " ".join(outside) if outside else 0)' "$dir" \
+            && ../python/bin/python3.10 -m analysis.moma_pipeline seeds \
             --game analysis/games/g0.json)
     local rc=$?
     rm -rf "$dir"
     return "$rc"
 }
-check "runtime.tar unpacks and runs" check_runtime
+check "runtime.tar unpacks, loads only its own packages and runs" check_runtime
 
 run="$RUNS/preflight_$(cat "$REPO/COMMIT" 2>/dev/null | cut -c1-12)_$$"
 check "prepilot of g0, 3 policies, 50 members ($run)" \

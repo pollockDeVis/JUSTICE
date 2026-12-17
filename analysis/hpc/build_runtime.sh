@@ -11,6 +11,7 @@
 #
 # Built in local /tmp of the login node, then written to scratch as one file.
 set -eo pipefail
+export PYTHONNOUSERSITE=1   # only the packages installed here
 CODE=$(cd "${1:?usage: build_runtime.sh <code copy> <python archive>}" && pwd)
 ARCHIVE=${2:?usage: build_runtime.sh <code copy> <python archive>}
 [ -f "$CODE/uv.lock" ] || { echo "no uv.lock in $CODE" >&2; exit 1; }

@@ -45,6 +45,11 @@ def test_every_job_runs_from_the_local_runtime(script):
     assert text.index("runtime.sh") < text.index('cd "$REPO"')
 
 
+def test_the_runtime_ignores_the_users_own_packages():
+    assert "export PYTHONNOUSERSITE=1" in (HPC / "runtime.sh").read_text()
+    assert "export PYTHONNOUSERSITE=1" in (HPC / "build_runtime.sh").read_text()
+
+
 def _fake_runtime(repo):
     """A runtime.tar with a python3.10 that prints its own path, and some code."""
     build = repo / "build"
