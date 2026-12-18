@@ -113,6 +113,11 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   `config/default_parameters.py`; Ferreira et al. 2016), no rebalancing,
   discounting 1.5%. g3 = g2 plus pure time preference 0 for R5ASIA, R5LAM,
   R5MAF and 1.5% for R5OECD, R5REF (user).
+- 2026-12-18: joint budget 300,000 evaluations per island for the new games
+  (g0's hypervolume still rose 2.2% and 2.4% over its last 20% at 200,000,
+  item 36 of the handoff); a bound chosen to keep the computation
+  manageable, stated as such in the paper (user). Driver launched with
+  `--time=36:00:00` and `JOINT_HOURS=10`.
 - 2026-12-16: the main argument stays: the case for sanctions in climate
   clubs is an artefact of the modelling assumptions (user).
 - 2026-12-16: re-evaluation and post-processing run on the HPC, chained

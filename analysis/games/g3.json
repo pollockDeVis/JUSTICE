@@ -111,7 +111,7 @@
       555
     ],
     "islands": 5,
-    "nfe_per_island": 200000,
+    "nfe_per_island": 300000,
     "pilot_nfe_per_island": 20000
   }
 }
