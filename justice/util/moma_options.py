@@ -121,6 +121,15 @@ class BorgSeedMode(str, Enum):
     SEED_PLUS_RANK = "seed_plus_rank"
 
 
+class BorgPreseed(str, Enum):
+    """The policy Borg's islands start from, in the initial population."""
+
+    # "full_abatement": every region asks for the highest abatement the RBF can give
+    # (centers in the middle of their range, every radius and weight at its upper
+    # bound). The rest of the initial set is random, as without a preseed.
+    FULL_ABATEMENT = "full_abatement"
+
+
 class ModelReset(str, Enum):
     """How the MOMA sites reset the JUSTICE model before each evaluation."""
 
@@ -185,6 +194,14 @@ class MomaOptions:
     # the Gaussians, near 1 only where all are near their peak; with three scaled
     # inputs moving over their range, radii of at most 1 cannot hold that.
     rbf_radius_max: float = 1.0
+    # Borg preseed (2026-12-18): None starts every island from random policies, as
+    # before; "full_abatement" puts one full-abatement policy into each island's
+    # initial population (see docs/moma_options.md).
+    borg_preseed: Optional[str] = None
+    # Joint runs (pilot and joint seeds) that start preseeded: those whose game seed
+    # is in this list (None: all). Single-agent runs are always preseeded when
+    # borg_preseed is set. The pilot uses the game's first seed.
+    borg_preseed_seeds: Optional[list] = None
 
     def __post_init__(self):
         StartMode(self.emission_control_start_mode)
@@ -193,6 +210,20 @@ class MomaOptions:
         RegionalUtility(self.regional_utility)
         BorgSeedMode(self.borg_seed_mode)
         ModelReset(self.model_reset)
+        if self.borg_preseed is not None:
+            BorgPreseed(self.borg_preseed)
+        if self.borg_preseed_seeds is not None:
+            seeds = self.borg_preseed_seeds
+            if isinstance(seeds, (str, bytes)) or not hasattr(seeds, "__iter__"):
+                raise ValueError("borg_preseed_seeds must be a list of ints")
+            checked = []
+            for value in seeds:
+                if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+                    raise ValueError(
+                        f"borg_preseed_seeds must hold ints, got {value!r}"
+                    )
+                checked.append(int(value))
+            object.__setattr__(self, "borg_preseed_seeds", checked)
         object.__setattr__(
             self,
             "regional_time_preference",
@@ -405,6 +436,16 @@ class MomaOptions:
         model.reset(
             initial_state=ModelReset(self.model_reset) is ModelReset.INITIAL_STATE
         )
+
+    def preseeds_run(self, run_seed, single_agent: bool = False) -> bool:
+        """Whether a run starts from the preseeded initial population: never without
+        borg_preseed; single-agent runs always; joint runs if their game seed is in
+        borg_preseed_seeds (None: all)."""
+        if self.borg_preseed is None:
+            return False
+        if single_agent or self.borg_preseed_seeds is None:
+            return True
+        return run_seed is not None and int(run_seed) in self.borg_preseed_seeds
 
     def borg_seed(self, run_seed) -> Optional[int]:
         """The seed to give the Borg algorithm, or None to keep Borg's own seeding."""

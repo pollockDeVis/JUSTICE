@@ -71,9 +71,15 @@ def check_game(config: Mapping[str, Any]) -> dict:
     if len(set(seeds)) != len(seeds):
         raise StageFailed(f'game block: "seeds" has duplicates: {seeds}')
     try:
-        MomaOptions.from_config(config).check_region_names(macro_region_names())
+        options = MomaOptions.from_config(config)
+        options.check_region_names(macro_region_names())
     except ValueError as error:
         raise StageFailed(f"moma_options: {error}") from error
+    unknown = [s for s in options.borg_preseed_seeds or [] if s not in seeds]
+    if unknown:
+        raise StageFailed(
+            f"moma_options: borg_preseed_seeds {unknown} are not game seeds {seeds}"
+        )
     return dict(game)
 
 

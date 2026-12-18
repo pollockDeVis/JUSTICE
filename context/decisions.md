@@ -98,6 +98,21 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
 - 2026-12-18: g1s and g1d use the population-weighted mean of the country
   rates per macro region, scaled to a 1.5% mean; no median variant (user).
   Two seeds (66 and 555) for every main-text game (user).
+- 2026-12-18: all new games (g0r, g1s, g1d, g2, g3) run on one setup:
+  `rbf_radius_max` 5, consumption input bounds 0 to 70 (data-driven: the
+  1001-member maximum is 65.2), `borg_preseed` "full_abatement" for joint
+  seed 555 only (seed 66 starts fully random; the gap measures the search
+  limitation, reported in the paper) and always for single-agent runs
+  (user, after Fable's review). Acceptance check: the preseeded run reaches
+  at most 0.32 above 2 °C (physical best 0.30).
+- 2026-12-18: g2 = g0r plus inequality aversion 2 for R5ASIA, R5LAM, R5MAF
+  and 0 for R5OECD, R5REF, damage elasticity 0.55 (Gilli et al. 2024, SSP2),
+  gains proportional (1.0; Gilli's benefit IQR contains 1, and no
+  aversion-2 region gains), floor 0.22828 thousand 2005 USD PPP per year
+  (half of the 1.25 USD/day line JUSTICE already uses,
+  `config/default_parameters.py`; Ferreira et al. 2016), no rebalancing,
+  discounting 1.5%. g3 = g2 plus pure time preference 0 for R5ASIA, R5LAM,
+  R5MAF and 1.5% for R5OECD, R5REF (user).
 - 2026-12-16: the main argument stays: the case for sanctions in climate
   clubs is an artefact of the modelling assumptions (user).
 - 2026-12-16: re-evaluation and post-processing run on the HPC, chained

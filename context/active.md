@@ -35,7 +35,8 @@ Last updated: 2026-12-16.
   (2027919, 12:15 h). Single-agent array 2027930 queued (18 Dec).
 - [x] g0's front never below 0.5 above 2 °C: cause found (RBF radius bound;
   `decisions.md`). Launch g0r, g1s, g1d (radius bound 5, two seeds).
-- [ ] g2/g3: settle the consumption floor first (`known_issues.md`).
+- [ ] Launch g0r, g1s, g1d, g2, g3 (decisions.md, 2026-12-18); then the
+  acceptance check, hypervolume curves and single-agent verdicts.
 
 ## Next
 

@@ -165,6 +165,9 @@ class Configuration:
         Configuration.libborg.BORG_Solution_get_objective.restype = c_double
         Configuration.libborg.BORG_Solution_get_constraint.restype = c_double
         Configuration.libborg.BORG_Operator_get_probability.restype = c_double
+        # Initial population of the master-slave and multi-master libraries
+        Configuration.libborg.BORG_Population_create.restype = c_void_p
+        Configuration.libborg.BORG_Solution_create.restype = c_void_p
 
     @staticmethod
     def seed(value=None):
@@ -441,6 +444,39 @@ class Borg:
         Configuration.libborg.BORG_Problem_set_bounds(
             self.reference, index, c_double(lowerBound), c_double(upperBound)
         )
+
+    def setInitialPopulation(self, vectors):
+        """Sets the initial population of the multi-master (and master-slave) Borg:
+        every island starts from these decision vectors, evaluated first. Borg only
+        takes the set whole when it holds the 2 x population capacity solutions of
+        its own uniform initialization (a smaller one is evaluated again at every
+        call that finds the queue empty). Call it after Configuration.startMPI and
+        before solveMPI; ranks that are workers ignore it."""
+        library = Configuration.libborg
+        try:
+            library.BORG_Algorithm_initial_population
+        except AttributeError:
+            raise RuntimeError(
+                "The loaded Borg MOEA C library does not support an initial population"
+            )
+        vectors = [list(map(float, v)) for v in vectors]
+        if not vectors:
+            raise ValueError("The initial population is empty")
+        population = c_void_p(library.BORG_Population_create(c_int(len(vectors))))
+        for vector in vectors:
+            if len(vector) != self.numberOfVariables:
+                raise ValueError(
+                    f"Initial solution has {len(vector)} variables, "
+                    f"expected {self.numberOfVariables}"
+                )
+            solution = c_void_p(library.BORG_Solution_create(self.reference))
+            array = (c_double * len(vector))(*vector)
+            library.BORG_Solution_set_variables(solution, array)
+            library.BORG_Population_add(population, solution)
+            library.BORG_Solution_destroy(solution)
+        library.BORG_Algorithm_initial_population(population)
+        # Borg keeps the pointer; keep the population alive with this object
+        self._initialPopulation = population
 
     def solveMPI(
         self,

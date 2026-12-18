@@ -37,7 +37,7 @@ from ema_workbench.em_framework.optimization import (
     EpsNSGAII,
 )
 
-from justice.util.moma_options import MomaOptions
+from justice.util.moma_options import BorgPreseed, MomaOptions
 from justice.util.EMA_model_wrapper import (
     model_wrapper_emodps,
     model_wrapper_momadps,
@@ -122,6 +122,56 @@ def _seed_borg_for_rank(base_seed: int, runtime_dir: Optional[str]) -> int:
     return rank_seed
 
 
+def _preseed_policy(levers, kind: str) -> dict:
+    """The decision vector Borg's islands are preseeded with, and the bounds of the
+    levers it comes from (the lever list the optimization uses, so the order is
+    right). "full_abatement": every region's centers at the middle of their bounds,
+    every radius and weight at its upper bound (weights are normalized anyway)."""
+    if BorgPreseed(kind) is not BorgPreseed.FULL_ABATEMENT:  # pragma: no cover
+        raise ValueError(f"Unknown borg_preseed {kind!r}")
+    lows = np.array([float(lever.lower_bound) for lever in levers])
+    highs = np.array([float(lever.upper_bound) for lever in levers])
+    vector = highs.copy()
+    for i, lever in enumerate(levers):
+        if lever.name.startswith("center"):
+            vector[i] = 0.5 * (lows[i] + highs[i])
+        elif not lever.name.startswith(("radii", "weights")):
+            raise ValueError(f"Unexpected lever {lever.name!r} for borg_preseed")
+    return {"vector": vector.tolist(), "lows": lows.tolist(), "highs": highs.tolist()}
+
+
+def _initial_population(
+    preseed: dict, capacity: int, rank_seed: Optional[int]
+) -> list:
+    """The complete initial set of one island: 2 x capacity solutions, the preseed
+    policy first and the rest drawn uniformly within the bounds, with an RNG seeded
+    from this rank's Borg seed (None: fresh entropy), so ranks draw different sets."""
+    rng = np.random.default_rng(rank_seed)
+    lows = np.asarray(preseed["lows"], dtype=float)
+    highs = np.asarray(preseed["highs"], dtype=float)
+    count = 2 * int(capacity)
+    population = [list(preseed["vector"])]
+    population.extend(rng.uniform(lows, highs).tolist() for _ in range(count - 1))
+    return population
+
+
+def _preseed_borg(borg, preseed: Optional[dict], capacity: Optional[int], base_seed):
+    """Give the Borg library its initial population (on every rank; workers ignore
+    it). Call after Configuration.startMPI and the rank seeding, before solveMPI."""
+    if preseed is None:
+        return
+    rank_seed = None if base_seed is None else int(base_seed) + _mpi_rank()
+    # Borg's queue is a stack (the last solution pushed is evaluated first): the
+    # list goes in reversed, so the seed policy is the first one evaluated
+    population = _initial_population(
+        preseed, capacity or DEFAULT_BORG_CAPACITY, rank_seed
+    )
+    borg.setInitialPopulation(population[::-1])
+
+
+DEFAULT_BORG_CAPACITY = 100
+
+
 def _borg_algorithm_kwargs(
     algorithm_class,
     moma_options: MomaOptions,
@@ -129,6 +179,8 @@ def _borg_algorithm_kwargs(
     max_time_hours: Optional[float] = None,
     output_frequency: Optional[int] = None,
     log_evaluations: bool = False,
+    levers=None,
+    single_agent: bool = False,
 ) -> dict:
     """Extra optimize() arguments for a MOMA run with the parallel Borg: the Borg seed
     (if opted in), the wall-clock limit, the snapshot interval and the evaluation log.
@@ -146,6 +198,10 @@ def _borg_algorithm_kwargs(
         kwargs["output_frequency"] = int(output_frequency)
     if log_evaluations:
         kwargs["log_evaluations"] = True
+    if moma_options.preseeds_run(seed, single_agent):
+        if levers is None:
+            raise ValueError("borg_preseed needs the lever list")
+        kwargs["preseed"] = _preseed_policy(levers, moma_options.borg_preseed)
     return kwargs
 
 
@@ -237,6 +293,7 @@ class MSBorgMOEA(BorgMOEA):
         max_time_hours=None,
         output_frequency=None,
         log_evaluations=False,
+        preseed=None,
         **kwargs,
     ):
         # seed: None keeps Borg's own seeding (v1.1.0); otherwise every rank is
@@ -249,6 +306,9 @@ class MSBorgMOEA(BorgMOEA):
             "output_frequency": output_frequency,
         }
         self.log_evaluations = bool(log_evaluations)
+        # initial population with a preseed policy (None: Borg's random start)
+        self.borg_preseed = preseed
+        self.borg_capacity = population_size
         super().__init__(
             problem,
             epsilons,
@@ -287,6 +347,7 @@ class MSBorgMOEA(BorgMOEA):
             Configuration.startMPI()
             if self.borg_seed is not None:
                 _seed_borg_for_rank(self.borg_seed, runtime_dir)
+            _preseed_borg(borg, self.borg_preseed, self.borg_capacity, self.borg_seed)
             borg_result = _solve_mpi(
                 borg,
                 Configuration,
@@ -331,6 +392,7 @@ class MMBorgMOEA(BorgMOEA):
         max_time_hours=None,
         output_frequency=None,
         log_evaluations=False,
+        preseed=None,
         **kwargs,
     ):
         islands = int(os.environ.get("BORG_ISLANDS", "2"))
@@ -344,6 +406,9 @@ class MMBorgMOEA(BorgMOEA):
             "output_frequency": output_frequency,
         }
         self.log_evaluations = bool(log_evaluations)
+        # initial population with a preseed policy (None: Borg's random start)
+        self.borg_preseed = preseed
+        self.borg_capacity = population_size
         super().__init__(
             problem,
             epsilons,
@@ -394,6 +459,7 @@ class MMBorgMOEA(BorgMOEA):
             Configuration.startMPI()
             if self.borg_seed is not None:
                 _seed_borg_for_rank(self.borg_seed, runtime_dir)
+            _preseed_borg(borg, self.borg_preseed, self.borg_capacity, self.borg_seed)
             borg_result = _solve_mpi(
                 borg,
                 Configuration,
@@ -878,6 +944,7 @@ def run_optimization_momadps(
                 max_time_hours=max_time_hours,
                 output_frequency=output_frequency,
                 log_evaluations=log_evaluations,
+                levers=model.levers,
             ),
         )
 
@@ -1152,6 +1219,8 @@ def run_single_agent_momadps(
                 max_time_hours=max_time_hours,
                 output_frequency=output_frequency,
                 log_evaluations=log_evaluations,
+                levers=model.levers,
+                single_agent=True,
             ),
         )
 

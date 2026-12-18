@@ -39,6 +39,8 @@ between the game files (`analysis/games/`), described under
 | `decile_consumption_floor` | 0.2733 (thousand USD) | g2, g3 |
 | `decile_shares_path` | `null` (`data/input/decile_shares_ssp2_ed57.csv`) | g2, g3 |
 | `rbf_radius_max` | 1.0 (upper bound of the RBF radii) | any |
+| `borg_preseed` | `null` (random initial populations) | any (g0r, g1s, g1d) |
+| `borg_preseed_seeds` | `null` (every joint run is preseeded when `borg_preseed` is set) | any (g0r, g1s, g1d: `[555]`) |
 
 ## Fix 1: emission control rate in the start year and after
 
@@ -431,6 +433,42 @@ physical best under the 0.04-per-year ramp. Normalized weights make the output a
 weighted average of the Gaussians, so it is near 1 only where all are near their
 peak; with three scaled inputs moving over their range, radii of at most 1 cannot
 hold that.
+
+### Borg preseed (2026-12-18)
+
+`borg_preseed` (default `null`: Borg's random initialization; `"full_abatement"`;
+other values raise) starts every island from an initial population that contains
+one ambitious policy. Reason: 200 random policies within the bounds reach at best
+0.60 of members above 2 degC, while a policy with every RBF radius at its upper
+bound and equal weights reaches the physical best, 0.30; the search should not
+have to find the full-abatement region from random starts. The seed policy has,
+for every macro region of the problem (all five in the joint and pilot runs, the
+one variable region in the single-agent runs), centers at the middle of their
+bounds and every radius and weight at its upper bound (`rbf_radius_max`; weights
+are normalized anyway). It is built from the lever list the optimization uses.
+
+How it is set: `Borg.setInitialPopulation` (`solvers/moea/borg.py`) calls
+`BORG_Algorithm_initial_population` on every rank after `startMPI` and the rank
+seeding, before `solveMPI`; workers ignore it. Pitfall: with asynchronous workers
+the master calls `next()` several times before any result returns, and each call
+with an empty queue and an empty population runs the preseed again, so a small
+preseed is evaluated many times. The initial set is therefore complete: 2 x
+population capacity solutions (200, the size of Borg's uniform initialization), the
+seed policy first and 199 uniform random policies within the bounds, drawn with a
+per-rank RNG seeded with the Borg seed of the rank (run seed + rank, fix 5), so
+islands start from different random sets. The games g0r, g1s and g1d use it, with
+`consumption_max` 70 (from 250).
+
+`borg_preseed_seeds` (default `null`) limits the preseed in joint runs (the pilot and
+the joint seeds) to the game seeds in the list; single-agent runs are always
+preseeded when `borg_preseed` is set, so that the deviation test is as strong as
+possible. The pilot uses the game's first seed. The games use `[555]`: seed 66
+starts fully random and seed 555 preseeded, so the merged front holds both, and the
+gap between the two seeds measures the search limitation of the optimization (to be
+reported in the paper's limitations). Acceptance check after the runs: the preseeded
+run's lowest fraction above 2 degC is at most 0.32 (physical best 0.30). With the
+list `[555]` the pilot (seed 66) is not preseeded. Values that are not ints, or
+seeds that are not game seeds (pipeline game check), raise.
 
 ## The rerun pipeline
 

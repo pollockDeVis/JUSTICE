@@ -18,7 +18,7 @@
     "min_temperature_change": -0.05,
     "max_temperature_change": 0.25,
     "consumption_min": 0.0,
-    "consumption_max": 250.0,
+    "consumption_max": 70,
     "climate_ensemble_members": [
         694,
         398,
@@ -81,6 +81,10 @@
         "borg_seed_mode": "seed_plus_rank",
         "model_reset": "initial_state",
         "rbf_radius_max": 5.0,
+        "borg_preseed": "full_abatement",
+        "borg_preseed_seeds": [
+            555
+        ],
         "regional_time_preference": {
             "R5ASIA": 0.013929,
             "R5LAM": 0.02088,
