@@ -42,6 +42,17 @@ Remove an entry when it is fixed. Budget: 100 lines.
   `analysis/moma_pipeline` instead.
 - Data files are in git (`data/input`, 77 MB; some test arrays through LFS);
   there is no hook against new ones yet.
+- g0 rerun (DelftBlue job 2027919, 2026-12-17): `fraction_above_threshold`
+  (share of members above 2 °C, minimized) is 0.50 to 0.94 on the whole
+  joint front (27,714 policies), 0.48 to 0.92 over the 212 equilibria (one
+  below 0.5); the abstract says most equilibria keep median 2100 warming
+  below 2 °C. Cause unknown. Checks: the December payoff table on the same
+  metric; the same policies with g0's MOMA options and with the legacy
+  defaults (every fix is opt-in); threshold, year, members and SSP against
+  v1.1.0. Also open: 212 equilibria, all undominated, against 99 and 80 in
+  the December table.
+- The `reference` stage took 93 minutes on g0 (184,139 archive solutions,
+  front 27,714, reference set 110,921): speed it up before the other games.
 
 ## Environment
 

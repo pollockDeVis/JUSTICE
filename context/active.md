@@ -30,8 +30,12 @@ Last updated: 2026-12-16.
     `candidates --rows`; `moma_hpc/hpc.sh` outside git; Python 3.10 by
     curl and tar; jobs run from a local runtime (`runtime.tar`).
   Launches on DelftBlue by Saturday 19 December.
-- [ ] On DelftBlue: `hpc.sh connect`, `push-borg`, `deploy` (preflight), then
-  `mpi_test.sh` with `SEEDING=1`, the smoke job, then `launch g0`.
+- [x] On DelftBlue: MPI test passed (2010039), smoke job (2010359: 51
+  evaluations/s with 55 workers, 0.58 GB per process), g0 driver done
+  (2027919, 12:15 h). Single-agent array 2027930 queued (18 Dec).
+- [ ] g0's joint front never reaches a fraction above 2 °C below 0.5, against
+  the abstract's "most equilibria keep median 2100 warming below 2°C": find
+  the cause before any text changes (`known_issues.md`).
 
 ## Next
 
