@@ -176,6 +176,15 @@ class MomaOptions:
     abatement_income_elasticity: Union[str, float] = "budolfson"  # or a number
     decile_consumption_floor: Optional[float] = 0.2733  # thousand USD; None: no floor
     decile_floor_rebalancing: Optional[bool] = None  # RICE50x's rebalancing loop
+    # Upper bound of the RBF radii in the optimization (1.0: v1.1.0; the lower bound
+    # is unchanged). Measured 2026-12-18 on g0 settings: a policy asking for full
+    # abatement with every radius at 1 reaches only 0.80 to 0.84 abatement and
+    # fraction_above_threshold 0.48 (g0's front edge was 0.50); with radii up to 2
+    # it reaches 0.38, up to 5 and 10 it reaches 0.30, the physical best under the
+    # 0.04-per-year ramp. Normalized weights make the output a weighted average of
+    # the Gaussians, near 1 only where all are near their peak; with three scaled
+    # inputs moving over their range, radii of at most 1 cannot hold that.
+    rbf_radius_max: float = 1.0
 
     def __post_init__(self):
         StartMode(self.emission_control_start_mode)
@@ -196,6 +205,9 @@ class MomaOptions:
                 "regional_inequality_aversion", self.regional_inequality_aversion
             ),
         )
+        radius_max = float(self.rbf_radius_max)
+        if not np.isfinite(radius_max) or radius_max <= 0:
+            raise ValueError(f"rbf_radius_max = {self.rbf_radius_max!r} must be > 0")
         self._check_decile_options()
 
     def _check_decile_options(self) -> None:

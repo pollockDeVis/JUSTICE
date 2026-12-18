@@ -33,9 +33,9 @@ Last updated: 2026-12-16.
 - [x] On DelftBlue: MPI test passed (2010039), smoke job (2010359: 51
   evaluations/s with 55 workers, 0.58 GB per process), g0 driver done
   (2027919, 12:15 h). Single-agent array 2027930 queued (18 Dec).
-- [ ] g0's joint front never reaches a fraction above 2 °C below 0.5, against
-  the abstract's "most equilibria keep median 2100 warming below 2°C": find
-  the cause before any text changes (`known_issues.md`).
+- [x] g0's front never below 0.5 above 2 °C: cause found (RBF radius bound;
+  `decisions.md`). Launch g0r, g1s, g1d (radius bound 5, two seeds).
+- [ ] g2/g3: settle the consumption floor first (`known_issues.md`).
 
 ## Next
 

@@ -50,7 +50,15 @@ Remove an entry when it is fixed. Budget: 100 lines.
   metric; the same policies with g0's MOMA options and with the legacy
   defaults (every fix is opt-in); threshold, year, members and SSP against
   v1.1.0. Also open: 212 equilibria, all undominated, against 99 and 80 in
-  the December table.
+  the December table. Cause found 2026-12-18: the RBF radius bound of 1
+  (see decisions.md); g0 stands as the radius-1 result, g0r reruns it with
+  `rbf_radius_max` 5. The undominated count follows mostly from the
+  isoelastic welfare (87 of 224 undominated with linear welfare).
+- The consumption floor (0.2733 thousand USD, from RICE50x's
+  `subsistance_level`, comment "half of 1.9USDpc/day in 2005 US$/yr") has no
+  consistent derivation: JUSTICE consumption is in 2005 USD PPP, where the
+  extreme-poverty line is 1.25 USD/day (about 228 USD/yr for half). To
+  settle with Palok's npj conversion before g2/g3 launch.
 - The `reference` stage took 93 minutes on g0 (184,139 archive solutions,
   front 27,714, reference set 110,921): speed it up before the other games.
 

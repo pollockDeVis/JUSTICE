@@ -88,6 +88,16 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   (`data/input/decile_shares_ssp2_ed57.csv`) are published in the JUSTICE
   repository; the docs name the source, and work that uses them cites
   RICE50x (user).
+- 2026-12-18: the rerun widens the RBF radius bound to 5 (new opt-in option
+  `rbf_radius_max`, default 1.0 as in v1.1.0; games g0r, g1s, g1d). With
+  three scaled inputs and weights normalized to sum 1, radii of at most 1
+  cannot express high abatement: a policy asking for full abatement reaches
+  fraction above 2 °C 0.48 at radius 1, 0.38 at 2, 0.30 (the physical best)
+  at 5 and 10, against g0's front edge of 0.50. Wider radii, not a constant
+  term (user); Palok's earlier work used temperature as the only input.
+- 2026-12-18: g1s and g1d use the population-weighted mean of the country
+  rates per macro region, scaled to a 1.5% mean; no median variant (user).
+  Two seeds (66 and 555) for every main-text game (user).
 - 2026-12-16: the main argument stays: the case for sanctions in climate
   clubs is an artefact of the modelling assumptions (user).
 - 2026-12-16: re-evaluation and post-processing run on the HPC, chained

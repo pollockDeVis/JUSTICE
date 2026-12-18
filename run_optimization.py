@@ -618,6 +618,29 @@ def run_optimization_adaptive(
 ################################################################################################################################
 
 
+def _macro_levers(
+    macro_idx: int,
+    centers_len: int,
+    radii_len: int,
+    weights_len: int,
+    moma_options: MomaOptions,
+) -> list:
+    """The levers of one macro region's RBF policy: centers, radii, weights. The
+    radii go up to moma_options.rbf_radius_max (default 1.0, as in v1.1.0)."""
+    levers = [
+        RealParameter(f"center {macro_idx} {i}", -1.0, 1.0) for i in range(centers_len)
+    ]
+    levers.extend(
+        RealParameter(f"radii {macro_idx} {i}", SMALL_NUMBER, moma_options.rbf_radius_max)
+        for i in range(radii_len)
+    )
+    levers.extend(
+        RealParameter(f"weights {macro_idx} {i}", SMALL_NUMBER, 1.0)
+        for i in range(weights_len)
+    )
+    return levers
+
+
 def run_optimization_momadps(
     config_path,
     nfe=None,
@@ -746,16 +769,9 @@ def run_optimization_momadps(
     levers = []
     for macro_idx in range(n_macro_regions):
         levers.extend(
-            RealParameter(f"center {macro_idx} {i}", -1.0, 1.0)
-            for i in range(centers_len)
-        )
-        levers.extend(
-            RealParameter(f"radii {macro_idx} {i}", SMALL_NUMBER, 1.0)
-            for i in range(radii_len)
-        )
-        levers.extend(
-            RealParameter(f"weights {macro_idx} {i}", SMALL_NUMBER, 1.0)
-            for i in range(weights_len)
+            _macro_levers(
+                macro_idx, centers_len, radii_len, weights_len, moma_options
+            )
         )
     model.levers = levers
 
@@ -1061,18 +1077,9 @@ def run_single_agent_momadps(
 
     model.uncertainties = [CategoricalParameter("ssp_rcp_scenario", tuple(range(8)))]
 
-    levers = []
-    for i in range(centers_len):
-        levers.append(RealParameter(f"center {variable_macro_index} {i}", -1.0, 1.0))
-    for i in range(radii_len):
-        levers.append(
-            RealParameter(f"radii {variable_macro_index} {i}", SMALL_NUMBER, 1.0)
-        )
-    for i in range(weights_len):
-        levers.append(
-            RealParameter(f"weights {variable_macro_index} {i}", SMALL_NUMBER, 1.0)
-        )
-    model.levers = levers
+    model.levers = _macro_levers(
+        variable_macro_index, centers_len, radii_len, weights_len, moma_options
+    )
 
     if epsilons is None:
         epsilons = [1e-3, 1e-3]
@@ -1284,16 +1291,9 @@ def setup_model_from_config(config_path, mapping_base_path="data/input"):
     levers = []
     for macro_idx in range(n_macro_regions):
         levers.extend(
-            RealParameter(f"center {macro_idx} {i}", -1.0, 1.0)
-            for i in range(centers_len)
-        )
-        levers.extend(
-            RealParameter(f"radii {macro_idx} {i}", SMALL_NUMBER, 1.0)
-            for i in range(radii_len)
-        )
-        levers.extend(
-            RealParameter(f"weights {macro_idx} {i}", SMALL_NUMBER, 1.0)
-            for i in range(weights_len)
+            _macro_levers(
+                macro_idx, centers_len, radii_len, weights_len, moma_options
+            )
         )
     model.levers = levers
 

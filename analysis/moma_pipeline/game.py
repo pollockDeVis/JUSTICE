@@ -152,8 +152,11 @@ def wrapper_constants(
 def levers(config: Mapping[str, Any]) -> tuple[list[str], np.ndarray, np.ndarray]:
     """Lever names and bounds of the joint MOMA problem, in run_optimization's order:
     per macro region its centers, radii and weights."""
+    from justice.util.moma_options import MomaOptions
     from run_optimization import SMALL_NUMBER
     from solvers.emodps.rbf import RBF
+
+    radius_max = MomaOptions.from_config(config).rbf_radius_max
 
     n_inputs = int(config["n_inputs"])
     (n_centers,), (n_radii,), (n_weights,) = RBF(
@@ -161,15 +164,15 @@ def levers(config: Mapping[str, Any]) -> tuple[list[str], np.ndarray, np.ndarray
     ).get_shape()
     names, lows, highs = [], [], []
     for m in range(len(macro_region_names())):
-        for prefix, length, low in [
-            ("center", n_centers, -1.0),
-            ("radii", n_radii, SMALL_NUMBER),
-            ("weights", n_weights, SMALL_NUMBER),
+        for prefix, length, low, high in [
+            ("center", n_centers, -1.0, 1.0),
+            ("radii", n_radii, SMALL_NUMBER, radius_max),
+            ("weights", n_weights, SMALL_NUMBER, 1.0),
         ]:
             for i in range(length):
                 names.append(f"{prefix} {m} {i}")
                 lows.append(low)
-                highs.append(1.0)
+                highs.append(high)
     return names, np.array(lows), np.array(highs)
 
 
