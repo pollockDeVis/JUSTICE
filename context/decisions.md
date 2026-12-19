@@ -118,6 +118,17 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   item 36 of the handoff); a bound chosen to keep the computation
   manageable, stated as such in the paper (user). Driver launched with
   `--time=36:00:00` and `JOINT_HOURS=10`.
+- 2026-12-20: DelftBlue scratch is a work area, not a store (it is purged and
+  not backed up). The optimization data of every game is kept on the project
+  drive `smb://tudelft.net/staff-umbrella/justicedrive/`, which the DelftBlue
+  login nodes see as `/tudelft.net/staff-umbrella/justicedrive`, under
+  `moma_runs/<game>/`, `moma_slurm_logs/` and `moma_bundles/`. It is copied by
+  `moma_hpc/hpc.sh drive-sync` (outside git, like `hpc.sh`) and checked by a
+  second, dry-run pass. The Mac folders of the dissertation, the MOMA paper,
+  normative uncertainty and `moma_hpc` go to the same drive with
+  `moma_hpc/drive_sync.sh`, one way and never deleting on the drive. Git
+  history and virtual environments are not copied, and the licensed MM-Borg
+  source is in no synced folder (user).
 - 2026-12-16: the main argument stays: the case for sanctions in climate
   clubs is an artefact of the modelling assumptions (user).
 - 2026-12-16: re-evaluation and post-processing run on the HPC, chained
