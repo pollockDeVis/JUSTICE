@@ -32,6 +32,9 @@ WORKERS=${WORKERS:-$(( ${SLURM_NTASKS:-61} - 1 ))}  # payoff table processes
 REEVAL_WORKERS=${REEVAL_WORKERS:-30}                # about 6 GB each (1001 members)
 REEVAL_PAYOFF=${REEVAL_PAYOFF:-1}                   # 1: also the payoff table on 1001 (X3)
 OPT_ARGS=${MOMA_OPT_ARGS:-}                         # extra pilot/joint arguments
+SNAPSHOT_EVERY=${SNAPSHOT_EVERY:-}                  # evaluations between Borg snapshots (pipeline default 1000)
+ONLY_SEED=${ONLY_SEED:-}                            # run only this joint seed, then stop (a job per seed)
+if [ -n "$SNAPSHOT_EVERY" ]; then OPT_ARGS="$OPT_ARGS --snapshot-every $SNAPSHOT_EVERY"; fi
 
 GAME=${1:?usage: driver.sh <game>, for example g0}
 GAME_FILE=${MOMA_GAME_FILE:-$REPO/analysis/games/$GAME.json}
@@ -59,10 +62,29 @@ stage prepilot --game "$GAME_FILE" --run "$RUN"
 $MPIRUN $PY -m analysis.moma_pipeline pilot --run "$RUN" --max-time-hours "$PILOT_HOURS" $OPT_ARGS
 stage epsilons --run "$RUN"
 SEEDS=$(stage seeds --game "$GAME_FILE")
+if [ -n "$ONLY_SEED" ]; then SEEDS=$ONLY_SEED; fi
 for SEED in $SEEDS; do
     $MPIRUN $PY -m analysis.moma_pipeline joint --run "$RUN" --seed "$SEED" \
         --max-time-hours "$JOINT_HOURS" $OPT_ARGS
 done
+if [ -n "$ONLY_SEED" ]; then   # the unfiltered run afterwards does reference to bundle
+    # Borg's own time limit ends a run quietly with a short archive and exit 0, so a seed
+    # that stopped early would still pass afterok. Every island must have written the
+    # snapshot of the last evaluation; if not, fail this job so the next one does not start.
+    if ! grep "^joint_seed_$ONLY_SEED " "$RUN/STATUS" | tail -n 1 | grep -q " DONE "; then
+        echo "seed $ONLY_SEED: no 'joint_seed_$ONLY_SEED DONE' in STATUS; check the outputs before any resubmit (a rerun empties the seed folder)"
+        exit 5
+    fi
+    NFE=$($PY -c "import json,sys;print(json.load(open(sys.argv[1]))['game']['nfe_per_island'])" "$RUN/config.json")
+    ISLANDS=$($PY -c "import json,sys;print(json.load(open(sys.argv[1]))['game']['islands'])" "$RUN/config.json")
+    n=$(ls "$RUN/02_joint/seed_$ONLY_SEED"/mm_intermediate/mm_*/"$NFE.csv" 2>/dev/null | wc -l) || true
+    if [ "$n" -ne "$ISLANDS" ]; then
+        echo "seed $ONLY_SEED: only $n of $ISLANDS islands wrote the $NFE snapshot (time limit?); not trusting this run"
+        exit 4
+    fi
+    echo "game $GAME seed $ONLY_SEED done, $ISLANDS islands reached $NFE, $(date -Is)"
+    exit 0
+fi
 stage reference --run "$RUN"
 stage candidates --run "$RUN"       # exit 3 (NEEDS_DECISION) stops the job here
 stage payoff --run "$RUN" --workers "$WORKERS"
