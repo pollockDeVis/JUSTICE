@@ -6643,6 +6643,126 @@ def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_lab
     return fig
 
 
+_MOMA_PATHWAY_STYLES = (
+    ("#1B9E77", "solid"),
+    ("#8DA0CB", "longdash"),
+    ("#FC8D62", "dot"),
+    ("#79528C", "dashdot"),
+    ("#937225", "dash"),
+)
+_MOMA_NO_MITIGATION_STYLE = {"color": "gray", "dash": "dash", "width": 1.3}
+
+
+def _add_moma_pathway_pair(fig, row, col, years, medians, endpoint_members, labels, title, *,
+                           domain, top, height, reference=None, panel_letter=None, showlegend=True):
+    """Add median pathways and 2100 distributions on a common vertical scale."""
+    if reference is not None:
+        fig.add_trace(go.Scatter(
+            x=years, y=reference, mode="lines", name="No mitigation",
+            line=_MOMA_NO_MITIGATION_STYLE, legendrank=0, showlegend=showlegend,
+        ), row=row, col=col)
+
+    for index, (label, (color, dash)) in enumerate(zip(labels, _MOMA_PATHWAY_STYLES)):
+        fig.add_trace(go.Scatter(
+            x=years, y=medians[index], mode="lines", name=label.replace(" (", "<br>("),
+            line={"color": color, "dash": dash, "width": 1.7},
+            legendrank=index + 1, showlegend=showlegend,
+        ), row=row, col=col)
+        values = endpoint_members[index]
+        fig.add_trace(go.Box(
+            x=np.full(len(values), index), y=values, name=label,
+            marker_color=color, line={"color": color, "width": 1.05},
+            width=0.63, boxpoints=False, quartilemethod="linear", showlegend=False,
+        ), row=row, col=col + 1)
+
+    lower = top - height
+    left, right = domain
+    width = right - left
+    bounds = None if reference is None else [
+        0, 1.07 * max(medians.max(), endpoint_members.max(), reference.max()),
+    ]
+    path_axes = {"showline": True, "linecolor": "black", "linewidth": 0.8, "ticks": "outside"}
+    fig.update_xaxes(
+        domain=[left, left + 0.73 * width], range=[years[0] - 2, years[-1] + 2],
+        tickvals=[2025, 2050, 2075, 2100], **path_axes, row=row, col=col,
+    )
+    fig.update_yaxes(domain=[lower, top], range=bounds, nticks=4, **path_axes, row=row, col=col)
+    fig.update_xaxes(
+        domain=[left + 0.77 * width, right], range=[-0.60, len(labels) - 0.40],
+        showticklabels=False, ticks="", row=row, col=col + 1,
+    )
+    path_yaxis = fig.get_subplot(row, col).yaxis
+    fig.update_yaxes(
+        domain=[lower, top], matches=path_yaxis.plotly_name.replace("axis", ""),
+        showticklabels=False, showline=False, ticks="", row=row, col=col + 1,
+    )
+    fig.add_annotation(
+        x=(left + right) / 2, y=top, yshift=6, xref="paper", yref="paper", text=title,
+        xanchor="center", yanchor="bottom", showarrow=False, font={"size": 11},
+    )
+    if panel_letter is not None:
+        fig.add_annotation(
+            x=left, y=top, yshift=6, xref="paper", yref="paper", text=f"<b>{panel_letter}</b>",
+            xanchor="left", yanchor="bottom", showarrow=False, font={"size": 12},
+        )
+
+
+def _style_moma_pathway_figure(fig, width, height, legend_y, top_margin, entrywidth):
+    fig.update_layout(
+        template="plotly_white", width=width, height=height, font={"size": 10, "color": "black"},
+        margin={"l": 52, "r": 15, "t": top_margin, "b": 27},
+        legend={"orientation": "h", "x": 0.5, "xanchor": "center", "y": legend_y, "yanchor": "top",
+                "entrywidth": entrywidth, "entrywidthmode": "pixels", "font": {"size": 9.5}},
+    )
+    fig.update_xaxes(showgrid=False, zeroline=False, tickfont={"size": 9})
+    fig.update_yaxes(showgrid=False, zeroline=False, tickfont={"size": 9})
+
+
+def plot_moma_temperature(years, medians, endpoint_members, outcome_labels):
+    """Plot global warming and the member distributions in 2100."""
+    fig = make_subplots(rows=1, cols=2)
+    _add_moma_pathway_pair(
+        fig, 1, 1, years, medians, endpoint_members, outcome_labels, "Global temperature",
+        domain=(0.0, 1.0), top=1.0, height=1.0,
+    )
+    fig.update_yaxes(title_text="Warming (°C)", row=1, col=1)
+    fig.add_hline(y=2, line_color="gray", line_dash="dot", line_width=0.8, row=1, col=1)
+    _style_moma_pathway_figure(fig, width=468, height=347, legend_y=1.60, top_margin=114, entrywidth=145)
+    return fig
+
+
+def plot_moma_regional_pathways(years, medians, endpoint_members, no_mitigation, regions, outcome_labels):
+    """Plot regional emissions with room for each trajectory and endpoint distribution."""
+    fig = make_subplots(rows=3, cols=4, specs=[[{}, {}, {}, {}], [{}, {}, {}, {}], [{}, {}, None, None]])
+    layout = (
+        (1, 1, 1.0, (0.0, 0.455)),
+        (1, 3, 1.0, (0.545, 1.0)),
+        (2, 1, 0.66, (0.0, 0.455)),
+        (2, 3, 0.66, (0.545, 1.0)),
+        (3, 1, 0.32, (0.2725, 0.7275)),
+    )
+    for index, (region, (row, col, top, domain)) in enumerate(zip(regions, layout)):
+        _add_moma_pathway_pair(
+            fig, row, col, years, medians[:, index], endpoint_members[:, index],
+            outcome_labels, region, domain=domain, top=top, height=0.237,
+            reference=no_mitigation[index], panel_letter="abcde"[index], showlegend=index == 0,
+        )
+    fig.add_annotation(
+        x=-0.074, y=0.51, xref="paper", yref="paper", text="CO₂ emissions (GtCO₂ per year)",
+        textangle=-90, showarrow=False, font={"size": 11},
+    )
+    _style_moma_pathway_figure(fig, width=672, height=605, legend_y=1.222, top_margin=104, entrywidth=165)
+    return fig
+
+
+def save_moma_plotly_figure(fig, output_stem):
+    """Export a Plotly publication figure as a vector PDF and a 300 dpi PNG."""
+    output_stem = Path(output_stem)
+    output_stem.parent.mkdir(parents=True, exist_ok=True)
+    fig.write_image(output_stem.with_suffix(".pdf"))
+    fig.write_image(output_stem.with_suffix(".png"), scale=_MOMA_PREVIEW_DPI / 96)
+
+
 def save_moma_figure(fig, output_stem):
     """Export a publication PDF and a 300 dpi PNG from a shared file stem."""
     output_stem = Path(output_stem)
