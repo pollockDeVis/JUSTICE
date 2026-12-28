@@ -204,6 +204,7 @@ coverage.xml
 nu_analysis.py
 nu_analysis.ipynb
 
+MOMA rerun build progress and next steps.md
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
