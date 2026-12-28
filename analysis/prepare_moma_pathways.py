@@ -16,6 +16,9 @@ ACTION_COLUMNS = [f"a{i}" for i in range(len(REGION_CODES))]
 WELFARE_COLUMNS = [f"welfare_{i}" for i in range(len(REGION_CODES))]
 RISK_COLUMN = "fraction_above_threshold"
 EXPERIMENTS = ("baseline", "income_groups", "zero_discounting_all")
+ECONOMIC_FLOWS = ("abatement_cost", "economic_damage", "consumption")
+MONETARY_FIELDS = ("abatement_spending", "climate_damages", "consumption")
+IMPACT_UNITS = "2005 USD PPP per person per year"
 
 
 def welfare_only_profiles(payoff):
@@ -71,13 +74,25 @@ def evaluate_batch(task):
     np.testing.assert_array_equal(years[window], np.arange(2025, 2101))
 
     temperatures, emissions, objectives = [], [], []
+    economic_amounts = []
+    population = aggregate_by_macro_region(sim.region_population[:, window, :], sim.region_to_macro)
+    assert np.isfinite(population).all() and (population > 0).all()
+
+    def period_means_per_person(data):
+        """Divide regional flows by regional population, then average the annual amounts."""
+        totals = [aggregate_by_macro_region(data[key][:, window, :], sim.region_to_macro)
+                  for key in ECONOMIC_FLOWS]
+        # Trillion 2005 USD PPP per year divided by million people.
+        return (1e6 * np.stack(totals) / population).mean(axis=2)
+
     for profile in actions:
         objective, data = sim.simulate(profile)
         objectives.append(objective)
         temperatures.append(data["global_temperature"][window].copy())
         emissions.append(aggregate_by_macro_region(data["emissions"][:, window], sim.region_to_macro))
+        economic_amounts.append(period_means_per_person(data))
 
-    reference = None
+    reference, reference_consumption = None, None
     if include_reference:
         sim.moma_options.reset_model(sim.model)
         zero_controls = np.zeros((sim.n_regions, sim.no_of_ensembles))
@@ -85,10 +100,13 @@ def evaluate_batch(task):
             sim.model.stepwise_run(
                 emission_control_rate=zero_controls, timestep=timestep, endogenous_savings_rate=True,
             )
-        reference = aggregate_by_macro_region(
-            model_outputs(sim.model)["emissions"][:, window], sim.region_to_macro,
-        )
-    return np.stack(temperatures), np.stack(emissions), reference, np.asarray(objectives)
+        reference_data = model_outputs(sim.model)
+        reference = aggregate_by_macro_region(reference_data["emissions"][:, window], sim.region_to_macro)
+        reference_impacts = period_means_per_person(reference_data)
+        np.testing.assert_allclose(reference_impacts[0], 0, rtol=0, atol=1e-10)
+        reference_consumption = reference_impacts[2]
+    return (np.stack(temperatures), np.stack(emissions), reference, np.asarray(objectives),
+            np.stack(economic_amounts), reference_consumption)
 
 
 def prepare_pathways(data_dir, selection, output, experiment, ensemble_size):
@@ -113,13 +131,17 @@ def prepare_pathways(data_dir, selection, output, experiment, ensemble_size):
         temperature = np.concatenate([result[0] for result in results], axis=-1)
         emissions = np.concatenate([result[1] for result in results], axis=-1)
         reference = np.concatenate([result[2] for result in results], axis=-1) if include_reference else None
+        amounts = np.concatenate([result[4] for result in results], axis=-1)
+        reference_consumption = (
+            np.concatenate([result[5] for result in results], axis=-1) if include_reference else None
+        )
         payoff = pd.read_csv(run / "05_reeval/payoff_table_1001.csv").set_index(ACTION_COLUMNS)
     else:
         import json
 
         config = json.loads(config_path.read_text())
         members = np.asarray(config["climate_ensemble_members"], dtype=int)
-        temperature, emissions, reference, objectives = evaluate_batch(
+        temperature, emissions, reference, objectives, amounts, reference_consumption = evaluate_batch(
             (model_root, run, actions, members, include_reference),
         )
         payoff = pd.read_csv(run / "04_game/payoff_table.csv").set_index(ACTION_COLUMNS)
@@ -141,13 +163,23 @@ def prepare_pathways(data_dir, selection, output, experiment, ensemble_size):
         print(f"{profile}: {median:.2f} °C in 2100, {count}/{ensemble_size} above 2 °C", flush=True)
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    reference_data = {"no_mitigation_emissions": reference} if include_reference else {}
+    assert amounts.shape == (len(profiles), len(MONETARY_FIELDS), len(REGION_CODES), ensemble_size)
+    assert np.isfinite(amounts).all() and (amounts[:, 0] >= 0).all()
+    reference_data = {}
+    if include_reference:
+        assert reference_consumption.shape == (len(REGION_CODES), ensemble_size)
+        assert np.isfinite(reference_consumption).all() and (reference_consumption > 0).all()
+        reference_data = {
+            "no_mitigation_emissions": reference,
+            "no_mitigation_consumption_per_person": reference_consumption,
+        }
     with TemporaryDirectory(dir=output.parent) as temporary:
         staged = Path(temporary) / output.name
         np.savez_compressed(
             staged, years=np.arange(2025, 2101), members=members, regions=REGION_CODES,
             profiles=profiles, temperature=temperature, emissions=emissions,
-            experiment=experiment, model_commit=model_commit, **reference_data,
+            experiment=experiment, model_commit=model_commit, monetary_amounts_per_person=amounts,
+            monetary_fields=MONETARY_FIELDS, monetary_units=IMPACT_UNITS, **reference_data,
         )
         staged.replace(output)
     print(f"Saved {output}", flush=True)

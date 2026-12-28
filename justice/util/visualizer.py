@@ -6755,6 +6755,75 @@ def plot_moma_regional_pathways(years, medians, endpoint_members, no_mitigation,
     return fig
 
 
+def plot_moma_regional_impacts(values, interval, regions, outcome_labels):
+    """Compare five policy outcomes on three aligned regional panels."""
+    fig = make_subplots(rows=1, cols=3, shared_yaxes=True, horizontal_spacing=0.07)
+    region_positions = np.arange(len(regions)) * 1.52
+    offsets = np.linspace(-0.36, 0.36, len(outcome_labels))
+    headings = ("Abatement spending", "Climate damages", "Consumption change")
+
+    # Enclose all whiskers and give a dollar the same visual length in every panel.
+    rounding = 500
+    lower_bounds = rounding * np.floor(np.minimum(0, interval[0].min(axis=(0, 2))) / rounding)
+    upper_bounds = rounding * np.ceil(np.maximum(0, interval[1].max(axis=(0, 2))) / rounding)
+    span = max(rounding, np.max(upper_bounds - lower_bounds))
+
+    for metric, heading in enumerate(headings):
+        col = metric + 1
+        for outcome, ((color, _), label, offset) in enumerate(
+            zip(_MOMA_PATHWAY_STYLES, outcome_labels, offsets),
+        ):
+            means = values[outcome, metric]
+            lower, upper = interval[:, outcome, metric]
+            fig.add_trace(go.Bar(
+                x=means, y=region_positions + offset, orientation="h", base=0, width=0.15,
+                name=label.replace(" (", "<br>("), legendgroup=label, showlegend=metric == 0,
+                marker={"color": color, "line": {"width": 0}},
+                error_x={"type": "data", "symmetric": False, "array": upper - means,
+                         "arrayminus": means - lower, "color": "#2b3035",
+                         "thickness": 0.75, "width": 1.6},
+                customdata=np.column_stack((lower, upper)),
+                hovertemplate=("%{x:,.0f} USD per person per year"
+                               "<br>5th–95th percentiles: %{customdata[0]:,.0f} to %{customdata[1]:,.0f}"
+                               "<extra>%{fullData.name}</extra>"),
+            ), row=1, col=col)
+
+        lower = lower_bounds[metric]
+        if metric == 2:
+            lower = upper_bounds[metric] - span
+            fig.add_vline(x=0, line_color="#777777", line_width=0.8, layer="below", row=1, col=col)
+        fig.update_xaxes(
+            range=[lower, lower + span],
+            tickformat=",.0f", tick0=0, dtick=1000, showline=True, linewidth=0.8,
+            linecolor="black", ticks="outside", row=1, col=col,
+        )
+        left, right = fig.get_subplot(1, col).xaxis.domain
+        fig.add_annotation(
+            x=(left + right) / 2, y=1, yshift=11, xref="paper", yref="paper",
+            text=heading, xanchor="center", yanchor="bottom", showarrow=False, font={"size": 11},
+        )
+        fig.add_annotation(
+            x=left, y=1, yshift=11, xref="paper", yref="paper",
+            text=f"<b>{'abc'[metric]}</b>", xanchor="left", yanchor="bottom", showarrow=False,
+            font={"size": 12},
+        )
+
+    fig.update_yaxes(range=[region_positions[-1] + 0.64, -0.64])
+    fig.update_yaxes(tickvals=region_positions, ticktext=list(regions), ticks="",
+                     ticklabelstandoff=7, row=1, col=1)
+    fig.add_annotation(
+        x=0.5, y=0, yshift=-34, xref="paper", yref="paper",
+        text="2005 USD PPP per person per year", xanchor="center", yanchor="top",
+        showarrow=False, font={"size": 10},
+    )
+    _style_moma_pathway_figure(fig, width=672, height=525, legend_y=1.26, top_margin=112, entrywidth=110)
+    fig.update_layout(
+        barmode="overlay", margin={"l": 129, "r": 19, "t": 100, "b": 60},
+        legend={"x": 0.015, "xanchor": "left"},
+    )
+    return fig
+
+
 def save_moma_plotly_figure(fig, output_stem):
     """Export a Plotly publication figure as a vector PDF and a 300 dpi PNG."""
     output_stem = Path(output_stem)
