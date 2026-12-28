@@ -400,3 +400,4 @@ cython_debug/
 # Private notes and agent output (Fable writes to dev-notes/fable/); never the
 # only place for a decision or an open issue: those go in context/.
 dev-notes/
+config/moma_paper_archetypes.csv

@@ -26,6 +26,7 @@ import pycountry
 import plotly.express as px
 import plotly.graph_objects as go
 import re
+from textwrap import fill
 from typing import Dict, List
 from typing import Iterable
 from typing import Sequence, Mapping
@@ -6437,3 +6438,215 @@ def visualize_rbf_hyperparameters(
         fig.show()
 
     return fig
+
+
+# MOMA publication figures
+_MOMA_FIGURE_RC = {
+    "font.family": "DejaVu Serif",
+    "font.size": 8.5,
+    "axes.labelsize": 8.5,
+    "xtick.labelsize": 8,
+    "ytick.labelsize": 8,
+    "pdf.fonttype": 42,
+    "figure.facecolor": "white",
+    "savefig.facecolor": "white",
+    "text.color": "#25272b",
+    "axes.labelcolor": "#25272b",
+    "xtick.color": "#25272b",
+    "ytick.color": "#25272b",
+}
+_MOMA_PREVIEW_DPI = 300
+_MOMA_TRADEOFF_STYLE = {
+    "size": (4.87, 3.11),
+    "tradeoff_axes": (0.136, 0.278, 0.848, 0.662),
+    "colorbar_axes": (0.28, 0.085, 0.52, 0.027),
+    "risk_colors": ("#125694", "#4691c3", "#9ac8de", "#f8b45b", "#e4642c", "#b62430"),
+    "colorbar_ticks": (30, 50, 70, 88),
+    "guide": "#a7adb3",
+    "background_alpha": 0.085,
+    "background_width": 0.30,
+    "highlight_width": 1.40,
+    "bundle_strength": 0.38,
+    "bundle_levels": 5,
+}
+_MOMA_RISK_LABEL = "Fraction of ensemble members above 2 °C in 2100 (%)"
+
+
+def _moma_welfare_curve(values, bundle_strength, bundle_levels):
+    """Construct cubic paths with fixed vertices at every regional axis."""
+    vertices = [(0, values[0])]
+    codes = [mpath.Path.MOVETO]
+    for i, (left, right) in enumerate(zip(values, values[1:])):
+        middle = (left + right) / 2
+        bundle = np.round(middle * bundle_levels) / bundle_levels
+        shift = bundle_strength * (bundle - middle)
+        vertices.extend([(i + 0.46, left + shift), (i + 0.54, right + shift), (i + 1, right)])
+        codes.extend([mpath.Path.CURVE4] * 3)
+    return mpath.Path(vertices, codes)
+
+
+def _draw_moma_tradeoffs(ax, tradeoffs, highlight_styles, welfare_columns, regions, colors,
+                         *, background_alpha=None):
+    """Draw one curve per profile and mark the selected outcomes."""
+    style = _MOMA_TRADEOFF_STYLE
+    if background_alpha is None:
+        background_alpha = style["background_alpha"]
+    x = np.arange(len(regions))
+    ax.vlines(x, 0, 1, color=style["guide"], lw=0.65)
+    for profile, row in tradeoffs.iterrows():
+        highlighted = profile in highlight_styles
+        width = style["highlight_width"] if highlighted else style["background_width"]
+        curve = _moma_welfare_curve(
+            row[welfare_columns].to_numpy(dtype=float),
+            0 if highlighted else style["bundle_strength"],
+            style["bundle_levels"],
+        )
+        color = colors.to_rgba(row["exceedance"])
+        patch = PathPatch(
+            curve, facecolor="none", edgecolor=color, linewidth=width, capstyle="round",
+            linestyle=highlight_styles.get(profile, "-"),
+            alpha=1 if highlighted else background_alpha,
+            zorder=4 if highlighted else 1,
+        )
+        ax.add_patch(patch)
+
+    ax.set(xlim=(-0.22, len(regions) - 0.65), ylim=(-0.012, 1.025),
+           ylabel="Normalized regional welfare")
+    ax.set_xticks(x, [fill(label, width=12) for label in regions])
+    ax.set_yticks([0, 0.5, 1], ["0", "0.5", "1"])
+    ax.tick_params(axis="x", length=0, pad=5)
+    ax.tick_params(axis="y", length=2.5, width=0.65)
+    ax.spines[["top", "right", "bottom"]].set_visible(False)
+    ax.spines["left"].set_bounds(0, 1)
+    ax.spines["left"].set_linewidth(0.65)
+    ax.spines["left"].set_color(style["guide"])
+
+
+def plot_moma_regional_tradeoffs(
+    tradeoffs, highlighted_profiles, welfare_columns, regions, *, dashed_profile=None, risk_limits=None,
+):
+    """Plot normalized regional welfare and warming risk for the MOMA baseline.
+
+    Tradeoffs is indexed by policy profile and has an exceedance column in percent.
+    Highlighted profiles map policy codes to legend labels.
+    """
+    highlight_styles = {
+        profile: (0, (7, 2.5)) if profile == dashed_profile else "-"
+        for profile in highlighted_profiles
+    }
+    style = _MOMA_TRADEOFF_STYLE
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig = plt.figure(figsize=style["size"])
+        left, bottom, width, height = style["tradeoff_axes"]
+        if highlighted_profiles:
+            height -= 0.075
+        upper = fig.add_axes((left, bottom, width, height))
+        color_ax = fig.add_axes(style["colorbar_axes"])
+
+        cmap = LinearSegmentedColormap.from_list("exceedance", style["risk_colors"])
+        risk = tradeoffs["exceedance"]
+        lower_risk, upper_risk = risk_limits if risk_limits is not None else (risk.min(), risk.max())
+        colors = cm.ScalarMappable(norm=mcolors.Normalize(lower_risk, upper_risk), cmap=cmap)
+        _draw_moma_tradeoffs(upper, tradeoffs, highlight_styles, welfare_columns, regions, colors)
+        colorbar = fig.colorbar(
+            colors, cax=color_ax, orientation="horizontal", ticks=style["colorbar_ticks"],
+        )
+        colorbar.ax.xaxis.set_label_position("top")
+        colorbar.set_label(_MOMA_RISK_LABEL, labelpad=4)
+        colorbar.ax.tick_params(length=2.5, width=0.65, pad=2)
+        colorbar.outline.set_visible(False)
+        colorbar.solids.set_rasterized(False)
+        colorbar.solids.set_edgecolor("face")
+
+        if highlighted_profiles:
+            handles = [
+                Line2D(
+                    [], [], label=label, linestyle=highlight_styles[profile],
+                    color=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
+                    linewidth=style["highlight_width"],
+                )
+                for profile, label in highlighted_profiles.items()
+            ]
+            fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.56, 0.975),
+                       ncol=len(handles), frameon=False, handlelength=2.8,
+                       handletextpad=0.55, columnspacing=1.3, borderaxespad=0)
+    return fig
+
+
+def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_labels, welfare_columns, regions,
+                             *, dashed_profile=None):
+    """Combine the three main experiments with one shared exceedance scale."""
+    positions = (
+        (0.127, 0.565, 0.837, 0.305),
+        (0.127, 0.212, 0.375, 0.231),
+        (0.575, 0.212, 0.375, 0.231),
+    )
+    style = _MOMA_TRADEOFF_STYLE
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig = plt.figure(figsize=(style["size"][0], 5.2))
+        colorbar_axis = fig.add_axes((0.245, 0.064, 0.51, 0.018))
+        cmap = LinearSegmentedColormap.from_list("exceedance", style["risk_colors"])
+        risk_values = pd.concat([tradeoffs["exceedance"] for tradeoffs, _ in prepared.values()])
+        colors = cm.ScalarMappable(norm=mcolors.Normalize(risk_values.min(), risk_values.max()), cmap=cmap)
+
+        for index, (key, heading) in enumerate(experiment_labels.items()):
+            tradeoffs, benchmark = prepared[key]
+            ax = fig.add_axes(positions[index])
+            highlights = baseline_labels if index == 0 else (benchmark,)
+            line_styles = {profile: "-" for profile in highlights}
+            if index == 0:
+                for profile in highlights:
+                    if profile == dashed_profile:
+                        line_styles[profile] = (0, (7, 2.5))
+                    elif profile != benchmark:
+                        line_styles[profile] = (0, (5, 1.8, 1, 1.8))
+            _draw_moma_tradeoffs(
+                ax, tradeoffs, line_styles, welfare_columns, regions, colors,
+                background_alpha=0.155 if index == 2 else None,
+            )
+            box = ax.get_position()
+            heading_y = 0.958 if index == 0 else 0.469
+            letter_x = box.x0 - (0.061 if index == 2 else 0.076)
+            fig.text(letter_x, heading_y, "abc"[index], fontweight="bold", va="center")
+            fig.text((box.x0 + box.x1) / 2, heading_y, f"{heading} ({len(tradeoffs)})",
+                     ha="center", va="center", fontweight="bold", fontsize=8.0 if index == 0 else 7.4)
+            if index == 0:
+                handles = [
+                    Line2D(
+                        [], [], label=label, linestyle=line_styles[profile],
+                        color=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
+                        linewidth=style["highlight_width"],
+                    )
+                    for profile, label in baseline_labels.items()
+                ]
+                fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.538, 0.932),
+                           ncol=3, frameon=False, handlelength=2.4, handletextpad=0.5,
+                           columnspacing=1.0, borderaxespad=0, fontsize=7.1)
+            else:
+                labels = [fill(region, width=12) for region in regions]
+                labels[3] = "OECD\n& EU"
+                ax.set_xlim(-0.10, len(regions) - 0.88)
+                ax.set_xticks(np.arange(len(regions)), labels, fontsize=6.25)
+                ax.set_ylabel("")
+                ax.tick_params(axis="x", pad=3)
+                ax.tick_params(axis="y", labelsize=7)
+
+        colorbar = fig.colorbar(
+            colors, cax=colorbar_axis, orientation="horizontal", ticks=style["colorbar_ticks"],
+        )
+        colorbar.ax.xaxis.set_label_position("top")
+        colorbar.set_label("Fraction above 2 °C in 2100 (%)", labelpad=4)
+        colorbar.ax.tick_params(length=2.5, width=0.65, pad=2)
+        colorbar.outline.set_visible(False)
+        colorbar.solids.set_rasterized(False)
+        colorbar.solids.set_edgecolor("face")
+    return fig
+
+
+def save_moma_figure(fig, output_stem):
+    """Export a publication PDF and a 300 dpi PNG from a shared file stem."""
+    output_stem = Path(output_stem)
+    output_stem.parent.mkdir(parents=True, exist_ok=True)
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig.savefig(output_stem.with_suffix(".pdf"))
+        fig.savefig(output_stem.with_suffix(".png"), dpi=_MOMA_PREVIEW_DPI)

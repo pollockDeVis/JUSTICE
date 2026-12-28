@@ -107,8 +107,9 @@ Detail and numbers: [docs/moma_options.md](../docs/moma_options.md).
   at most 0.32 above 2 °C (physical best 0.30).
 - 2026-12-18: g2 = g0r plus inequality aversion 2 for R5ASIA, R5LAM, R5MAF
   and 0 for R5OECD, R5REF, damage elasticity 0.55 (Gilli et al. 2024, SSP2),
-  gains proportional (1.0; Gilli's benefit IQR contains 1, and no
-  aversion-2 region gains), floor 0.22828 thousand 2005 USD PPP per year
+  gains proportional (1.0; Gilli's benefit IQR contains 1; aversion-2
+  regions gain a little after 2150, and 1.23 leaves the equilibria of both
+  income-group runs unchanged, checked 2026-12-28), floor 0.22828 thousand 2005 USD PPP per year
   (half of the 1.25 USD/day line JUSTICE already uses,
   `config/default_parameters.py`; Ferreira et al. 2016), no rebalancing,
   discounting 1.5%. g3 = g2 plus pure time preference 0 for R5ASIA, R5LAM,

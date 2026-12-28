@@ -4,7 +4,7 @@ What is being worked on now and what comes next. Read this first. One line
 per item; tick an item when it is done, and move what lasts to the other
 context files. Budget: 120 lines (the `update-context` skill).
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-28.
 
 ## Now
 
@@ -35,7 +35,11 @@ Last updated: 2026-12-20.
   (2027919, 12:15 h). Single-agent array 2027930 queued (18 Dec).
 - [x] g0's front never below 0.5 above 2 °C: cause found (RBF radius bound;
   `decisions.md`). Launch g0r, g1s, g1d (radius bound 5, two seeds).
-- [ ] g0r, g1s, g1d, g2, g3 launched 2026-12-18 (decisions.md); g1s and g3
+- [x] All MOMA runs are finished and pulled (2026-12-28): g0r, g1s, g1d, g2,
+  g3l, zerodiscount, zerodiscountall, samewarming, fairambitious. The paper
+  plan and the locked narrative are in
+  `MOMA_Paper/notes/next_steps_after_reviews.md`.
+- [x] g0r, g1s, g1d, g2, g3 launched 2026-12-18 (decisions.md); g1s and g3
   running since 2026-12-19, the others queued. Then the acceptance check,
   hypervolume curves and single-agent verdicts.
 - [ ] Copy the optimization data off DelftBlue scratch to the project drive
