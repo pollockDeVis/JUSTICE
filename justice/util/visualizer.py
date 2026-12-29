@@ -6824,6 +6824,205 @@ def plot_moma_regional_impacts(values, interval, regions, outcome_labels):
     return fig
 
 
+_MOMA_REGION_COLORS = ("#0072B2", "#E69F00", "#009E73", "#CC79A7", "#8C8C8C")
+
+
+def plot_moma_burden_stack(years, abatement, damages, gross_output, regions, outcome_labels):
+    """Stack regional abatement spending above zero and damages below, in % of world gross output.
+
+    The three arrays have shape (outcome, region, year). Each share uses the world gross
+    output of the same outcome and year, so the regions add up to the world total.
+    """
+    world = gross_output.sum(axis=1, keepdims=True)
+    spent, left = 100 * abatement / world, 100 * damages / world
+    top, bottom = spent.sum(axis=1).max() + 1, left.sum(axis=1).max() + 0.8
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig, axes = plt.subplots(1, len(outcome_labels), figsize=(7.2, 4.2), sharey=True,
+                                 layout="constrained")
+        for ax, up, down, label in zip(axes, spent, left, outcome_labels):
+            ax.stackplot(years, up, colors=_MOMA_REGION_COLORS, linewidth=0, labels=regions)
+            ax.stackplot(years, -down, colors=_MOMA_REGION_COLORS, linewidth=0)
+            ax.axhline(0, color="white", lw=1.2)
+            ax.axvline(2100, color="#444444", lw=0.6, ls=":")
+            ax.set_xlim(years[0], years[-1])
+            ax.set_xticks([years[0], 2100, years[-1]])
+            tick_labels = ax.get_xticklabels()
+            for tick, side in zip(tick_labels, ("right", "left", "right")):
+                tick.set_horizontalalignment(side)
+            ax.tick_params(direction="out", length=2.5)
+            ax.spines[["top", "right"]].set_visible(False)
+            ax.set_title(label.replace(" (", "\n("), fontsize=8.5)
+        ticks = np.arange(-2 * int(bottom // 2), 2 * int(top // 2) + 1, 2)
+        ticks = ticks[(ticks > -bottom) & (ticks < top)]
+        axes[0].set_ylim(-bottom, top)
+        axes[0].set_yticks(ticks, [str(abs(tick)) for tick in ticks])
+        axes[0].set_ylabel("% of world gross output")
+        x = years[-1] - 4
+        axes[0].text(x, top - 0.7, "Spent on\nabatement ↑", ha="right", va="center", fontsize=7)
+        axes[0].text(x, 0.8 - bottom, "Damage\nstill left ↓", ha="right", va="center", fontsize=7)
+        handles, names = axes[0].get_legend_handles_labels()
+        fig.legend(handles, names, loc="outside lower center", ncols=len(regions), fontsize=7.5,
+                   frameon=False, handlelength=0.9, columnspacing=1.0, handletextpad=0.4)
+    return fig
+
+
+def plot_moma_decile_burden(years, abatement, damages, regions, outcome_labels):
+    """Overlay the losses of the poorest, middle and richest income groups, per region and policy.
+
+    abatement and damages have shape (outcome, region, year, group) with groups ordered
+    poorest, middle, richest, each in % of the group's own consumption before both.
+    Abatement is drawn above zero and damages below. Every area starts at zero.
+    """
+    names = ("Poorest decile (outer edge)", "Middle, 2nd to 9th deciles (dashed edge)",
+             "Richest decile (inner edge)")
+    strength, styles = (0.28, 0.62, 1.0), ("-", "--", "-")
+    top, bottom = np.ceil(abatement.max()) + 1, np.ceil(damages.max()) + 0.5
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig, axes = plt.subplots(len(regions), len(outcome_labels), figsize=(7.2, 6.2),
+                                 sharex=True, sharey=True, layout="constrained")
+        for r, (row, region, color) in enumerate(zip(axes, regions, _MOMA_REGION_COLORS)):
+            base = np.array(plt.matplotlib.colors.to_rgb(color))
+            for o, ax in enumerate(row):
+                for values, sign in ((abatement[o, r], 1), (damages[o, r], -1)):
+                    for g in range(3):
+                        fill = 1 - strength[g] * (1 - base)
+                        ax.fill_between(years, 0, sign * values[:, g], color=fill, lw=0)
+                    for g in range(3):
+                        ax.plot(years, sign * values[:, g], color=0.55 * base, lw=0.5, ls=styles[g])
+                ax.axhline(0, color="white", lw=1.0)
+                ax.axvline(2100, color="#444444", lw=0.6, ls=":")
+                ax.spines[["top", "right"]].set_visible(False)
+                ax.tick_params(direction="out", length=2.5)
+            row[0].set_ylabel(region.replace(" & ", " &\n").replace("Latin ", "Latin\n")
+                              .replace("Reforming ", "Reforming\n"), fontsize=7.5)
+        for ax, label in zip(axes[0], outcome_labels):
+            ax.set_title(label.replace(" (", "\n("), fontsize=8)
+        ticks = np.arange(-5 * int(bottom // 5), 5 * int(top // 5) + 1, 5)
+        axes[0, 0].set_ylim(-bottom, top)
+        axes[0, 0].set_yticks(ticks, [str(abs(tick)) for tick in ticks])
+        axes[0, 0].set_xlim(years[0], years[-1])
+        axes[0, 0].set_xticks([2100, 2200, 2300])
+        x = years[-1] - 4
+        axes[0, 0].text(x, top - 2.5, "Abatement ↑", ha="right", va="center", fontsize=7)
+        axes[0, 0].text(x, 2.5 - bottom, "Damages ↓", ha="right", va="center", fontsize=7)
+        fig.supylabel("% of the group's own consumption before abatement and damages", fontsize=8)
+        handles = [plt.matplotlib.patches.Patch(facecolor=str(1 - 0.7 * strength[g]), edgecolor="black",
+                                                ls=styles[g], lw=0.6, label=names[g]) for g in range(3)]
+        fig.legend(handles=handles, loc="outside lower center", ncols=3, fontsize=7.5,
+                   frameon=False, handlelength=1.6, columnspacing=1.2)
+    return fig
+
+
+def plot_moma_inequality(years, theil, cases, outcome_labels):
+    """Global Theil-L of consumption per person, between and within model regions.
+
+    theil has shape (outcome, case, component, year) with components (between, within)
+    and cases as saved by analysis/prepare_moma_deciles.py. The top row stacks the index
+    after damages and abatement. The lower rows show what damages alone and abatement
+    alone add to it, compared with consumption with neither taken out.
+    After Emmerling et al. (2024), Figure 1.
+    """
+    case = {str(name): i for i, name in enumerate(cases)}
+    within_color, between_color = "#35506b", "#b9cbdc"
+    total = theil[:, case["both"]]
+    changes = (("damages_only", "Added by\ndamages"), ("abatement_only", "Added by\nabatement"))
+    deltas = [theil[:, case[name]] - theil[:, case["neither"]] for name, _ in changes]
+    low, high = min(d.min() for d in deltas), max(d.max() for d in deltas)
+    pad = 0.06 * (high - low)
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig, axes = plt.subplots(3, len(outcome_labels), figsize=(7.2, 5.2), sharex=True,
+                                 sharey="row", layout="constrained",
+                                 gridspec_kw={"height_ratios": [2.0, 1, 1]})
+        for o, (ax, label) in enumerate(zip(axes[0], outcome_labels)):
+            between, within = total[o]
+            ax.fill_between(years, 0, within, color=within_color, lw=0, label="Within regions")
+            ax.fill_between(years, within, within + between, color=between_color, lw=0,
+                            label="Between regions")
+            ax.set_title(label.replace(" (", "\n("), fontsize=8)
+            for row, delta in zip(axes[1:], deltas):
+                row[o].axhline(0, color="#999999", lw=0.5)
+                row[o].plot(years, delta[o, 1], color=within_color, lw=1.3, label="Within regions")
+                row[o].plot(years, delta[o, 0], color="#7f9bb8", lw=1.3, ls="--",
+                            label="Between regions")
+        for ax in axes.flat:
+            ax.axvline(2100, color="#444444", lw=0.6, ls=":")
+            ax.spines[["top", "right"]].set_visible(False)
+            ax.tick_params(direction="out", length=2.5)
+        axes[0, 0].set_ylim(0, total.sum(axis=1).max() * 1.04)
+        axes[0, 0].set_ylabel("Theil index", fontsize=8)
+        for row, delta_label in zip(axes[1:], (label for _, label in changes)):
+            row[0].set_ylim(low - pad, high + pad)
+            row[0].set_ylabel(delta_label, fontsize=8)
+        axes[0, 0].set_xlim(years[0], years[-1])
+        axes[0, 0].set_xticks([2100, 2200, 2300])
+        fill_handles, fill_names = axes[0, 0].get_legend_handles_labels()
+        line_handles, _ = axes[1, 0].get_legend_handles_labels()
+        fig.legend(fill_handles + line_handles,
+                   fill_names + ["Change within regions", "Change between regions"],
+                   loc="outside lower center", ncols=4, fontsize=7.5, frameon=False,
+                   handlelength=1.6, columnspacing=1.2)
+    return fig
+
+
+def plot_moma_halves_inequality(years, abatement, damages, theil, cases, outcome_labels):
+    """Losses of the poorer and richer half of the world, and the change in the Theil-L index.
+
+    abatement and damages have shape (outcome, year, half) from moma_half_burden. theil has
+    shape (outcome, case, component, year) with components (between, within) and cases as
+    saved by analysis/prepare_moma_deciles.py. The lower rows are each single-cost case
+    minus the case with neither cost taken out.
+    """
+    case = {str(name): i for i, name in enumerate(cases)}
+    halves = (("Poorer half of world population", "#0072B2", "-"),
+              ("Richer half of world population", "#D55E00", "--"))
+    costs = (("damages_only", "Change from damages", "#8B1E3F", "-"),
+             ("abatement_only", "Change from abatement", "#009E73", "-."))
+    changes = {key: theil[:, case[key]] - theil[:, case["neither"]] for key, *_ in costs}
+    top = max(abatement.max(), damages.max()) * 1.05
+    low = min(c.min() for c in changes.values())
+    high = max(c.max() for c in changes.values())
+    pad = 0.06 * (high - low)
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig = plt.figure(figsize=(7.2, 7.0), layout="constrained")
+        grid = fig.add_gridspec(5, len(outcome_labels), height_ratios=[1, 1, 0.34, 1, 1])
+        rows = []
+        for grid_row in (0, 1, 3, 4):
+            first = fig.add_subplot(grid[grid_row, 0], sharex=rows[0][0] if rows else None)
+            rows.append([first] + [fig.add_subplot(grid[grid_row, o], sharex=first, sharey=first)
+                                   for o in range(1, len(outcome_labels))])
+        for row, values, label in zip(rows[:2], (damages, abatement), ("Damages", "Abatement")):
+            for o, ax in enumerate(row):
+                for h, (name, color, style) in enumerate(halves):
+                    ax.plot(years, values[o, :, h], color=color, ls=style, lw=1.4, label=name)
+            row[0].set_ylabel(f"{label}\n(% lost)", fontsize=8)
+        for row, component, label in zip(rows[2:], (0, 1), ("Between regions", "Within regions")):
+            for o, ax in enumerate(row):
+                ax.axhline(0, color="#999999", lw=0.6)
+                for key, name, color, style in costs:
+                    ax.plot(years, changes[key][o, component], color=color, ls=style, lw=1.4, label=name)
+            row[0].set_ylabel(f"{label}\n(change in Theil)", fontsize=8)
+        for r, row in enumerate(rows):
+            row[0].set_ylim(*((0, top) if r < 2 else (low - pad, high + pad)))
+            for o, ax in enumerate(row):
+                ax.axvline(2100, color="#444444", lw=0.6, ls=":")
+                ax.spines[["top", "right"]].set_visible(False)
+                ax.tick_params(direction="out", length=2.5, labelbottom=r in (1, 3), labelleft=o == 0)
+        for ax, label in zip(rows[0], outcome_labels):
+            ax.set_title(label.replace(" (", "\n("), fontsize=8)
+        rows[0][0].set_xlim(years[0], years[-1])
+        rows[0][0].set_xticks([2100, 2200, 2300])
+        rows[2][0].text(0.97, 0.95, "above 0 =\nmore unequal", transform=rows[2][0].transAxes,
+                        ha="right", va="top", fontsize=7)
+        between_blocks = fig.add_subplot(grid[2, :])
+        between_blocks.axis("off")
+        between_blocks.legend(*rows[0][0].get_legend_handles_labels(), loc="center", ncols=2,
+                              fontsize=7.5, frameon=False, handlelength=2.4)
+        fig.legend(*rows[2][0].get_legend_handles_labels(), loc="outside lower center", ncols=2,
+                   fontsize=7.5, frameon=False, handlelength=2.4)
+        fig.align_ylabels([row[0] for row in rows])
+    return fig
+
+
 def save_moma_plotly_figure(fig, output_stem):
     """Export a Plotly publication figure as a vector PDF and a 300 dpi PNG."""
     output_stem = Path(output_stem)

@@ -401,9 +401,4 @@ cython_debug/
 # only place for a decision or an open issue: those go in context/.
 dev-notes/
 config/moma_paper_archetypes.csv
-data/moma_paper/figure_03_pathways.npz
-data/moma_paper/pathways_baseline_1001.npz
-data/moma_paper/pathways_zero_discounting_all.npz
-data/moma_paper/pathways_zero_discounting_all_1001.npz
-data/moma_paper/pathways_income_groups.npz
-data/moma_paper/pathways_income_groups_1001.npz
+data/moma_paper/*
