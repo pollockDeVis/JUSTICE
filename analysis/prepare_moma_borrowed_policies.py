@@ -7,8 +7,8 @@ least as good in the region's own welfare and in the share of climate members ab
 better in one of them by more than the baseline epsilon. Every policy that is better on the 50 members
 of the game is simulated again on 1,001 members. Welfare follows the baseline welfare function.
 
-Writes data/moma_paper/borrowed_policies.csv (one row per borrowed policy that is better on 50 members)
-and data/moma_paper/borrowed_policies_summary.csv (one row per outcome and region).
+Writes data/moma_paper/generated/borrowed_policies.csv (one row per borrowed policy that is better on 50 members)
+and data/moma_paper/generated/borrowed_policies_summary.csv (one row per outcome and region).
 """
 
 import argparse
@@ -52,15 +52,16 @@ def borrowed_policies(data_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/moma_paper/input")
     parser.add_argument("--cache", type=Path, required=True, help="folder for the batch results")
     parser.add_argument("--workers", type=int, default=3)
     args = parser.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     data_dir = args.data_dir.resolve()
-    model_root = data_dir / "model_code"
+    model_root = Path(__file__).resolve().parents[1]
     args.cache.mkdir(parents=True, exist_ok=True)
+    Path("data/moma_paper/generated").mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(model_root))
     config = json.loads((data_dir / "baseline/config.json").read_text())
     policies, sources = borrowed_policies(data_dir)
@@ -155,7 +156,7 @@ def main():
             "better_1001_any_size": bool(no_worse and (welfare[i] > base_welfare[i] or share < base_share)),
         })
     table = pd.DataFrame(rows)
-    table.to_csv("data/moma_paper/borrowed_policies.csv", index=False)
+    table.to_csv("data/moma_paper/generated/borrowed_policies.csv", index=False)
 
     summary = []
     for name in starts:
@@ -167,7 +168,7 @@ def main():
                 "better_1001": int(part.better_1001.sum()) if len(part) else 0,
                 "better_1001_any_size": int(part.better_1001_any_size.sum()) if len(part) else 0,
             })
-    pd.DataFrame(summary).to_csv("data/moma_paper/borrowed_policies_summary.csv", index=False)
+    pd.DataFrame(summary).to_csv("data/moma_paper/generated/borrowed_policies_summary.csv", index=False)
     print(pd.DataFrame(summary).to_string(index=False), flush=True)
     print("done", flush=True)
 

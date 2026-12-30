@@ -117,8 +117,8 @@ def evaluate_batch(task):
 def prepare_pathways(data_dir, selection, output, experiment, ensemble_size):
     """Combine the member-level outputs and verify them against archived evaluations."""
     run = data_dir / experiment
-    model_root = data_dir / "model_code"
-    model_commit = (model_root / "COMMIT").read_text().strip()
+    model_root = Path(__file__).resolve().parents[1]
+    model_commit = (data_dir / "COMMIT").read_text().strip()
     profiles = select_profiles(run, experiment, selection)
     actions = [tuple("ABCDE".index(letter) for letter in profile) for profile in profiles]
     include_reference = experiment == "baseline"
@@ -192,7 +192,7 @@ def prepare_pathways(data_dir, selection, output, experiment, ensemble_size):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/moma_paper/input")
     parser.add_argument("--archetypes", type=Path, default=Path("config/moma_paper_archetypes.csv"))
     parser.add_argument("--experiment", choices=ALL_EXPERIMENTS, default="baseline")
     parser.add_argument("--ensemble-size", choices=(50, 1001), type=int, default=1001)
@@ -203,7 +203,7 @@ def main():
         os.environ["OPENBLAS_NUM_THREADS"] = "1"
     args = parser.parse_args()
     default_name = f"pathways_{args.experiment}_{args.ensemble_size}.npz"
-    output = args.output or Path("data/moma_paper") / default_name
+    output = args.output or Path("data/moma_paper/generated") / default_name
     prepare_pathways(args.data_dir.resolve(), args.archetypes.resolve(), output.resolve(), args.experiment,
                      args.ensemble_size)
 

@@ -45,15 +45,15 @@ def sum_batch(task):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/moma_paper/input")
     parser.add_argument("--archetypes", type=Path, default=Path("config/moma_paper_archetypes.csv"))
-    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/burden_1001.npz"))
+    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/generated/burden_1001.npz"))
     parser.add_argument("--processes", type=int, default=2)
     args = parser.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     data_dir, output = args.data_dir.resolve(), args.output.resolve()
-    model_root = data_dir / "model_code"
+    model_root = Path(__file__).resolve().parents[1]
     members = np.arange(1, 1002)
 
     profiles, totals = [], {name: [] for name in FIELDS}
@@ -81,7 +81,7 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         output, years=years, regions=REGION_CODES, profiles=profiles, members=members,
-        model_commit=(model_root / "COMMIT").read_text().strip(), **means,
+        model_commit=(data_dir / "COMMIT").read_text().strip(), **means,
     )
     print(f"Saved {output}", flush=True)
 

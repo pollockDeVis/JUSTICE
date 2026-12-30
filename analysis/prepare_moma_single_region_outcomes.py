@@ -11,7 +11,7 @@ Welfare is computed from the batch sums with the model's own formulas and checke
 for the 50 members of the game (columns ending in _50), where the regions choose.
 Batch results for 1,001 members already in --cache are used again if the profiles are the same.
 
-Writes data/moma_paper/single_region_outcomes.csv (one row per experiment, outcome and region).
+Writes data/moma_paper/generated/single_region_outcomes.csv (one row per experiment, outcome and region).
 """
 
 import argparse
@@ -109,23 +109,20 @@ def better(w, s, w0, s0, e_w, e_f):
     return (w >= w0) & (s <= s0 + 1e-12) & ((w > w0 + e_w) | (s < s0 - e_f))
 
 
-def load_experiment(data_dir, runs_dir, experiment):
+def load_experiment(data_dir, experiment):
     """Candidate policies plus every search policy that passes the rule, and the three outcomes."""
-    sys.path.insert(0, str(data_dir / "model_code"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from justice.util.pareto_nash_simulate import build_policy_bank_from_5row_csv
 
     folder = data_dir / experiment
     bank, config = build_policy_bank_from_5row_csv(
         str(folder / "03_reference/candidates.csv"), str(folder / "config.json"), n_agents=5)
-    run = runs_dir / config["game"]["name"]
-    focal = json.loads((run / "04_game/focal_profiles.json").read_text())["profiles"]
-    assert [p["actions"] for p in focal] == [
-        p["actions"] for p in json.loads((folder / "04_game/focal_profiles.json").read_text())["profiles"]]
+    focal = json.loads((folder / "04_game/focal_profiles.json").read_text())["profiles"]
     policies = [list(bank[i]) for i in range(5)]
     found = []  # (outcome, region, action number of the new policy, search welfare, search share)
     for outcome, p in OUTCOMES.items():
         for i, code in enumerate(REGION_CODES):
-            archive = pd.read_csv(run / f"06_single/profile_{p}/agent_{i}/final_archive.csv")
+            archive = pd.read_csv(folder / f"06_single/profile_{p}/agent_{i}/final_archive.csv")
             w, s = archive[f"macro_welfare_{code}"], archive[SHARE]
             passing = archive[better(w, s, focal[p]["welfare"][i], focal[p]["fraction"],
                                      config["epsilons"][i], config["epsilons"][5])]
@@ -149,18 +146,18 @@ def switched(start, choices):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
-    parser.add_argument("--runs-dir", type=Path, default=Path("../moma_hpc/results/runs"))
-    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/single_region_outcomes.csv"))
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/moma_paper/input")
+    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/generated/single_region_outcomes.csv"))
     parser.add_argument("--cache", type=Path, required=True, help="folder for the batch results")
     args = parser.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
-    data_dir, runs_dir = args.data_dir.resolve(), args.runs_dir.resolve()
-    model_root = data_dir / "model_code"
+    data_dir = args.data_dir.resolve()
+    model_root = Path(__file__).resolve().parents[1]
     args.cache.mkdir(parents=True, exist_ok=True)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
     experiments = list(ALL_EXPERIMENTS)
-    loaded = {e: load_experiment(data_dir, runs_dir, e) for e in experiments}
+    loaded = {e: load_experiment(data_dir, e) for e in experiments}
 
     with get_context("spawn").Pool(2, maxtasksperchild=1) as pool:
         # Stage 1: the 50 members of the game. Simulate every passing policy again.

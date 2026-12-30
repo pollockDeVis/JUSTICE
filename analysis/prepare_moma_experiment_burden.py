@@ -17,8 +17,8 @@ from prepare_moma_pathways import ALL_EXPERIMENTS, REGION_CODES
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
-    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/experiment_burden_1001.npz"))
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/moma_paper/input")
+    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/generated/experiment_burden_1001.npz"))
     args = parser.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -30,7 +30,7 @@ def main():
         for experiment in ALL_EXPERIMENTS:
             run = data_dir / experiment
             actions = welfare_focused(run)
-            tasks = [(data_dir / "model_code", run, [actions], batch) for batch in np.array_split(members, 8)]
+            tasks = [(Path(__file__).resolve().parents[1], run, [actions], batch) for batch in np.array_split(members, 8)]
             results = pool.map(sum_batch, tasks, chunksize=1)
             years = results[0][0]
             for name in FIELDS:

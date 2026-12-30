@@ -96,15 +96,15 @@ def sum_batch(task):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/moma_paper/input")
     parser.add_argument("--archetypes", type=Path, default=Path("config/moma_paper_archetypes.csv"))
-    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/deciles_1001.npz"))
+    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/generated/deciles_1001.npz"))
     parser.add_argument("--processes", type=int, default=2)
     args = parser.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     data_dir, output = args.data_dir.resolve(), args.output.resolve()
-    model_root = data_dir / "model_code"
+    model_root = Path(__file__).resolve().parents[1]
     members = np.arange(1, 1002)
 
     profiles, totals, indices, lowest = [], {name: [] for name in FIELDS}, [], np.inf
@@ -132,7 +132,7 @@ def main():
     np.savez_compressed(
         output, profiles=profiles, members=members, regions=REGION_CODES,
         theil=theil, theil_cases=list(CASES), lowest_consumption=lowest,
-        model_commit=(model_root / "COMMIT").read_text().strip(), **static, **means,
+        model_commit=(data_dir / "COMMIT").read_text().strip(), **static, **means,
     )
     print(f"Lowest decile consumption: {lowest:.4f} thousand USD per person")
     print(f"Saved {output}", flush=True)

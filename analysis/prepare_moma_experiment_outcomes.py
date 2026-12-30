@@ -78,8 +78,8 @@ def simulate_batch(task):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
-    parser.add_argument("--output-dir", type=Path, default=Path("data/moma_paper"))
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/moma_paper/input")
+    parser.add_argument("--output-dir", type=Path, default=Path("data/moma_paper/generated"))
     args = parser.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -94,7 +94,7 @@ def main():
             run = data_dir / experiment
             focal = json.loads((run / "04_game/focal_profiles.json").read_text())["profiles"]
             actions = [tuple(focal[index]["actions"]) for index in OUTCOMES.values()]
-            results = pool.map(simulate_batch, [(data_dir / "model_code", run, actions, batch)
+            results = pool.map(simulate_batch, [(Path(__file__).resolve().parents[1], run, actions, batch)
                                                 for batch in batches], chunksize=1)
             expected = pd.read_csv(run / "05_reeval/payoff_table_1001.csv").set_index(ACTION_COLUMNS)
             for k, outcome in enumerate(OUTCOMES):

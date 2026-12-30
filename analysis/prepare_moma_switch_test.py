@@ -158,15 +158,15 @@ def switch_table(result, years):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
-    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/switch_test_1001.csv"))
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/moma_paper/input")
+    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/generated/switch_test_1001.csv"))
     parser.add_argument("--processes", type=int, default=2)
     args = parser.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     data_dir, output = args.data_dir.resolve(), args.output.resolve()
-    run, model_root = data_dir / "baseline", data_dir / "model_code"
+    run, model_root = data_dir / "baseline", Path(__file__).resolve().parents[1]
     members = np.arange(1, 1002)
 
     tasks = [(model_root, run, batch) for batch in np.array_split(members, 11)]
