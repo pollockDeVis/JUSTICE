@@ -6903,9 +6903,7 @@ def plot_moma_burden_stack(years, abatement, damages, gross_output, regions, out
                             arrowprops=dict(arrowstyle="-", color=dark, lw=0.6, shrinkA=1, shrinkB=0))
         handles, names = axes[0].get_legend_handles_labels()
         fig.legend(handles, names, loc="outside lower center", ncols=len(regions), fontsize=7.5,
-                   frameon=False, handlelength=0.9, columnspacing=1.0, handletextpad=0.4,
-                   title="Green percentages are Reforming Economies' own abatement (top) and damages "
-                         "(bottom), as % of its own gross output, 2025 to 2100", title_fontsize=7)
+                   frameon=False, handlelength=0.9, columnspacing=1.0, handletextpad=0.4)
     return fig
 
 
@@ -7337,7 +7335,7 @@ def plot_moma_tradeoff_grid(prepared, titles, welfare_columns, regions, *, risk_
 
 
 
-# The seven experiments, in the order of Table S5. The first three keep the colors that their
+# The seven experiments, in the order of Table S3. The first three keep the colors that their
 # welfare-focused outcome has in Figures 3 and 4.
 _MOMA_EXPERIMENT_STYLES = (
     ("#B62430", "-"),

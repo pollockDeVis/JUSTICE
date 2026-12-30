@@ -1,4 +1,4 @@
-"""Table S5: median 2100 warming and abatement spending of the welfare-only outcome in each experiment, 1,001 members.
+"""Table S3: median 2100 warming and abatement spending of the welfare-only outcome in each experiment, 1,001 members.
 
 Run:    python analysis/check_moma_welfare_only_outcomes.py
 Output: data/moma_paper/input/single_region/welfare_only_outcomes_1001.csv
