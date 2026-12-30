@@ -7335,3 +7335,285 @@ def plot_moma_tradeoff_grid(prepared, titles, welfare_columns, regions, *, risk_
         bar.solids.set_edgecolor("face")
     return fig
 
+
+
+# The seven experiments, in the order of Table S5. The first three keep the colors that their
+# welfare-focused outcome has in Figures 3 and 4.
+_MOMA_EXPERIMENT_STYLES = (
+    ("#B62430", "-"),
+    ("#E0857B", (0, (4, 1.6))),
+    ("#8A6D3B", (0, (6, 1.6, 1.5, 1.6))),
+    ("#6A3D9A", "-"),
+    ("#A97BC4", (0, (4, 1.6))),
+    ("#00796B", "-"),
+    ("#3FA99E", (0, (4, 1.6))),
+)
+_MOMA_EXPERIMENT_RC = {
+    "font.size": 8, "axes.titlesize": 9, "axes.labelsize": 8.5, "xtick.labelsize": 7.5,
+    "ytick.labelsize": 7.5, "axes.spines.top": False, "axes.spines.right": False,
+    "legend.frameon": False, "savefig.bbox": "standard",
+}
+
+
+def _wrap_experiment(label):
+    """Break a long experiment name over two lines."""
+    return (label.replace(" in developing regions", "\nin developing regions")
+            if label.startswith("Zero") else
+            label.replace("zero time preference in", "zero time\npreference in"))
+
+
+def plot_moma_experiment_temperature(years, medians, endpoint_members, experiment_labels):
+    """Plot the temperature of one outcome per experiment, over time and in 2100.
+
+    medians is (experiment, year) and endpoint_members is (experiment, member) in 2100.
+    Rows of the lower panel run from the warmest to the coolest median. Boxes show the middle
+    half of the members and whiskers the full range.
+    """
+    order = np.argsort(-np.median(endpoint_members, axis=-1), kind="stable")
+    with plt.rc_context({**_MOMA_FIGURE_RC, **_MOMA_EXPERIMENT_RC}):
+        fig = plt.figure(figsize=(7.2, 6.4))
+        top = fig.add_axes((0.09, 0.575, 0.88, 0.39))
+        boxes = fig.add_axes((0.37, 0.07, 0.53, 0.39))
+        for index, (color, line) in enumerate(_MOMA_EXPERIMENT_STYLES):
+            top.plot(years, medians[index], color=color, ls=line, lw=2.2,
+                     label=experiment_labels[index], zorder=3 + index * 0.1)
+        top.axhline(2, color="#222222", lw=0.7, zorder=0)
+        top.text(years[0], 2.03, "2 °C", ha="left", va="bottom", fontsize=7.5)
+        top.set_xlim(years[0] - 2, years[-1] + 2)
+        top.set_ylim(1.22, 3.02)
+        top.set_xticks([2025, 2050, 2075, 2100])
+        top.set_ylabel("Global temperature (°C)")
+        top.set_title("Median over time", loc="left")
+        top.legend(loc="upper left", ncols=2, fontsize=7, handlelength=2.6, columnspacing=1.2,
+                   labelspacing=0.45, borderaxespad=0.3)
+        for row, index in enumerate(order):
+            color = _MOMA_EXPERIMENT_STYLES[index][0]
+            boxes.boxplot(
+                endpoint_members[index], positions=[row], orientation="horizontal", widths=0.62,
+                whis=(0, 100), patch_artist=True,
+                boxprops={"facecolor": to_rgba(color, 0.55), "edgecolor": color, "linewidth": 1.2},
+                medianprops={"color": "#111111", "linewidth": 1.8},
+                whiskerprops={"color": color, "linewidth": 1.2},
+                capprops={"color": color, "linewidth": 1.2},
+            )
+            boxes.text(1.015, row, f"{100 * (endpoint_members[index] > 2).mean():.0f}%",
+                       transform=boxes.get_yaxis_transform(), va="center", fontsize=8)
+        boxes.text(1.015, -0.85, "Above 2 °C", transform=boxes.get_yaxis_transform(),
+                   va="center", fontsize=8)
+        boxes.axvline(2, color="#222222", lw=0.7, zorder=0)
+        boxes.set_yticks(range(len(order)), [_wrap_experiment(experiment_labels[i]) for i in order])
+        boxes.set_ylim(len(order) - 0.45, -0.55)
+        for tick, index in zip(boxes.get_yticklabels(), order):
+            rgb = matplotlib.colors.to_rgb(_MOMA_EXPERIMENT_STYLES[index][0])
+            tick.set_color(tuple(0.75 * np.array(rgb)))
+        boxes.tick_params(axis="y", length=0)
+        boxes.spines["left"].set_visible(False)
+        boxes.set_xlabel("Global temperature in 2100 (°C)")
+        fig.text(0.02, 0.485, "Temperature uncertainty in 2100", fontsize=9)
+    return fig
+
+
+def plot_moma_experiment_emissions(years, medians, no_mitigation, regions, experiment_labels):
+    """Plot regional CO₂ emissions of one outcome per experiment.
+
+    medians is (experiment, region, year) and no_mitigation is (region, year).
+    """
+    with plt.rc_context({**_MOMA_FIGURE_RC, **_MOMA_EXPERIMENT_RC}):
+        fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.8))
+        fig.subplots_adjust(left=0.07, right=0.985, bottom=0.07, top=0.94, wspace=0.24, hspace=0.34)
+        for r, (region, ax) in enumerate(zip(regions, axes.flat)):
+            ax.plot(years, no_mitigation[r], color="black", lw=2.0, ls=(0, (0.05, 2.0)),
+                    dash_capstyle="round", label="SSP2 baseline emissions")
+            for index, (color, line) in enumerate(_MOMA_EXPERIMENT_STYLES):
+                ax.plot(years, medians[index, r], color=color, ls=line, lw=2.0,
+                        label=_wrap_experiment(experiment_labels[index]), zorder=3 + index * 0.1)
+            top = max(no_mitigation[r].max(), medians[:, r].max())
+            ax.set_ylim(-0.035 * top, 1.08 * top)
+            ax.set_xlim(years[0] - 2, years[-1] + 2)
+            ax.set_xticks([2025, 2050, 2075, 2100])
+            ax.yaxis.set_major_locator(plt.MaxNLocator(4))
+            ax.set_title(region, loc="left")
+        axes[1, 2].axis("off")
+        handles, labels = axes[0, 0].get_legend_handles_labels()
+        axes[1, 2].legend(handles, labels, loc="center left", bbox_to_anchor=(-0.17, 0.5),
+                          fontsize=7.2, handlelength=2.6, labelspacing=0.55, borderaxespad=0)
+        fig.supylabel("CO₂ emissions (GtCO₂ per year)", x=0.006, fontsize=8.5)
+    return fig
+
+
+def plot_moma_experiment_who_pays(abatement, gross_output, regions, experiment_labels, order=None,
+                                  height_top=None):
+    """Show who pays in one outcome per experiment, as variable-width bars.
+
+    ``abatement`` and ``gross_output`` have shape (experiment, region, member) and are
+    already summed over the years. Bar height is abatement spending as % of the region's
+    own gross output, width is its share of world gross output and area is what it pays.
+    The number on each bar is the share of the world's spending. All panels order the
+    regions by their bar height in the first experiment, unless ``order`` (region indices) is given.
+    ``height_top`` sets the upper limit of the vertical axis.
+    """
+    height = 100 * (abatement / gross_output).mean(axis=-1)
+    width = 100 * (gross_output / gross_output.sum(axis=1, keepdims=True)).mean(axis=-1)
+    share = 100 * (abatement / abatement.sum(axis=1, keepdims=True)).mean(axis=-1)
+    world = 100 * (abatement.sum(axis=1) / gross_output.sum(axis=1)).mean(axis=-1)
+    if order is None:
+        order = np.argsort(-height[0], kind="stable")
+    if height_top is None:
+        height_top = max(4.0, height.max() + 0.8)
+    size = (7.2, 9.0)
+
+    with plt.rc_context({**_MOMA_FIGURE_RC, **_MOMA_EXPERIMENT_RC}):
+        fig = plt.figure(figsize=size)
+
+        def place(x, y, text, **kwargs):
+            fig.text(x / size[0], y / size[1], text, va="center", **kwargs)
+
+        for panel, label in enumerate(experiment_labels):
+            column, row = panel % 2, panel // 2
+            x0, y0 = 0.72 + column * 3.5, size[1] - 1.93 - row * 2.15
+            ax = fig.add_axes((x0 / size[0], y0 / size[1], 2.86 / size[0], 1.35 / size[1]))
+            spending = f"World spends {world[panel]:.1f}% of gross output"
+            if label.startswith("Lower-income"):
+                place(x0 - 0.27, y0 + 1.80, "Lower-income priority and zero time", fontsize=9, fontweight="bold")
+                place(x0 - 0.27, y0 + 1.63, "preference in developing regions", fontsize=9, fontweight="bold")
+                place(x0 - 0.27, y0 + 1.45, spending, fontsize=8)
+            else:
+                place(x0 - 0.27, y0 + 1.69, label, fontsize=9, fontweight="bold")
+                place(x0 - 0.27, y0 + 1.48, spending, fontsize=8)
+            left = 0.0
+            for position, i in enumerate(order):
+                h, w, color = height[panel, i], width[panel, i], _MOMA_REGION_COLORS[i]
+                ax.bar(left, h, w, align="edge", color=color, edgecolor="white", linewidth=0.8)
+                text = f"{share[panel, i]:.0f}%" if share[panel, i] >= 1 else "<1%"
+                dark = tuple(0.6 * np.array(matplotlib.colors.to_rgb(color)))
+                if w > 12 and h > 0.75:
+                    light = np.dot(matplotlib.colors.to_rgb(color), (0.299, 0.587, 0.114)) < 0.55
+                    ax.text(left + w / 2, 0.1, text, ha="center", va="bottom", fontsize=8,
+                            color="white" if light else "black")
+                elif w > 12:
+                    ax.text(left + w / 2, h + 0.08, text, ha="center", va="bottom", fontsize=8, color=dark)
+                else:
+                    # A label over a narrow bar must clear a taller neighbour.
+                    beside = [height[panel, order[q]] for q in (position - 1, position + 1) if 0 <= q < len(order)]
+                    y = max([h] + beside) + 0.1 if max(beside) > h else h + 0.08
+                    if y > h + 0.3:
+                        ax.plot([left + w / 2] * 2, [h + 0.04, y - 0.03], color=dark, lw=0.6)
+                    last = position == len(order) - 1
+                    ax.text(100 if last else left + w / 2, y, text, ha="right" if last else "center",
+                            va="bottom", fontsize=8, color=dark)
+                left += w
+            ax.set_xlim(0, 100)
+            ax.set_ylim(0, height_top)
+            ax.set_yticks([0, 1, 2, 3] if height_top <= 4 else [0, 2, 4, 6])
+            ax.set_xticks([0, 25, 50, 75, 100])
+            # Label the lowest panel of each column.
+            if panel >= len(experiment_labels) - 2:
+                ax.set_xlabel("Share of world gross output (%)", labelpad=2)
+        place(0.14, size[1] / 2, "Abatement spending (% of own gross output)", ha="center", rotation=90,
+              fontsize=8.5)
+        handles = [mpatches.Patch(color=_MOMA_REGION_COLORS[i], label=regions[i]) for i in order]
+        fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(4.22 / size[0], 2.25 / size[1]),
+                   frameon=False, fontsize=8, title="Region", title_fontsize=8.5, alignment="left",
+                   borderaxespad=0)
+        place(4.25, 0.7, "Height: spending, % of own gross output\nWidth: share of world gross output\n"
+              "Area: amount spent\nNumber: share of world spending", fontsize=8, linespacing=1.5)
+    return fig
+
+
+def plot_moma_experiment_burden_stack(years, abatement, damages, gross_output, regions, experiment_labels,
+                                      top=None, bottom=None):
+    """Stack abatement spending above zero and damages below, one panel per experiment.
+
+    The three arrays have shape (experiment, region, year). Shares are % of the world gross
+    output of the same experiment and year, as in ``plot_moma_burden_stack``. ``top`` and ``bottom``
+    set how far the axis reaches above and below zero.
+    """
+    world = gross_output.sum(axis=1, keepdims=True)
+    spent, left = 100 * abatement / world, 100 * damages / world
+    top = spent.sum(axis=1).max() + 0.6 if top is None else top
+    bottom = left.sum(axis=1).max() + 0.6 if bottom is None else bottom
+    size = (7.2, 9.0)
+    with plt.rc_context({**_MOMA_FIGURE_RC, **_MOMA_EXPERIMENT_RC}):
+        fig = plt.figure(figsize=size)
+        for panel, label in enumerate(experiment_labels):
+            column, row = panel % 2, panel // 2
+            ax = fig.add_axes(((0.62 + column * 3.35) / size[0], (size[1] - 2.02 - row * 2.17) / size[1],
+                               3.02 / size[0], 1.68 / size[1]))
+            ax.stackplot(years, spent[panel], colors=_MOMA_REGION_COLORS, linewidth=0)
+            ax.stackplot(years, -left[panel], colors=_MOMA_REGION_COLORS, linewidth=0)
+            ax.axhline(0, color="white", lw=1.2)
+            ax.axvline(2100, color="#444444", lw=0.6, ls=":")
+            ax.set_xlim(years[0], years[-1])
+            ax.set_ylim(-bottom, top)
+            ax.set_xticks([years[0], 2100, years[-1]])
+            for tick, side in zip(ax.get_xticklabels(), ("left", "center", "right")):
+                tick.set_horizontalalignment(side)
+            ticks = np.arange(-2 * int(bottom // 2), 2 * int(top // 2) + 1, 2)
+            ax.set_yticks(ticks, [str(abs(tick)) for tick in ticks])
+            title = (label.replace("zero time preference in", "zero time\npreference in")
+                     if label.startswith("Lower-income") else label)
+            ax.set_title(title, loc="left", fontsize=9, fontweight="bold", pad=4)
+            if panel == 0:
+                ax.text(years[-1] - 4, top - 0.25, "Spent on abatement ↑", ha="right", va="top", fontsize=7.5)
+                ax.text(years[0] + 4, -bottom + 0.25, "Damages ↓", ha="left", va="bottom", fontsize=7.5)
+        fig.text(0.14 / size[0], 0.5, "% of world gross output", rotation=90, va="center", ha="center",
+                 fontsize=8.5)
+        handles = [mpatches.Patch(color=color, label=name) for color, name in zip(_MOMA_REGION_COLORS, regions)]
+        fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(4.0 / size[0], 2.05 / size[1]),
+                   frameon=False, fontsize=8, title="Region", title_fontsize=8.5, alignment="left",
+                   borderaxespad=0)
+    return fig
+
+
+def plot_moma_experiment_deciles(years, abatement, damages, regions, experiment_labels, top=None, bottom=None):
+    """Losses of the poorest, middle and richest income groups, one row per experiment.
+
+    abatement and damages have shape (experiment, region, year, group), as returned by
+    ``moma_decile_burden``. Drawn as ``plot_moma_decile_burden``, with regions in columns. ``top`` and ``bottom`` set how far
+    the axis reaches above and below zero.
+    """
+    names = ("Poorest decile (outer edge)", "Middle, 2nd to 9th deciles (dashed edge)",
+             "Richest decile (inner edge)")
+    strength, styles = (0.28, 0.62, 1.0), ("-", "--", "-")
+    top = np.ceil(abatement.max()) + 1 if top is None else top
+    bottom = np.ceil(damages.max()) + 0.5 if bottom is None else bottom
+    size, width, height, left = (7.2, 9.3), 1.19, 0.88, 0.55
+    with plt.rc_context({**_MOMA_FIGURE_RC, **_MOMA_EXPERIMENT_RC}):
+        fig = plt.figure(figsize=size)
+        for e, label in enumerate(experiment_labels):
+            row_top = size[1] - 0.34 - e * 1.2
+            fig.text((left - 0.02) / size[0], (row_top - 0.09) / size[1], label, fontsize=8.5,
+                     fontweight="bold", va="center")
+            for r, color in enumerate(_MOMA_REGION_COLORS):
+                x = left + r * 1.32
+                ax = fig.add_axes((x / size[0], (row_top - 0.2 - height) / size[1], width / size[0],
+                                   height / size[1]))
+                base = np.array(matplotlib.colors.to_rgb(color))
+                for values, sign in ((abatement[e, r], 1), (damages[e, r], -1)):
+                    for g in range(3):
+                        ax.fill_between(years, 0, sign * values[:, g], color=1 - strength[g] * (1 - base), lw=0)
+                    for g in range(3):
+                        ax.plot(years, sign * values[:, g], color=0.55 * base, lw=0.5, ls=styles[g])
+                ax.axhline(0, color="white", lw=1.0)
+                ax.axvline(2100, color="#444444", lw=0.6, ls=":")
+                ax.set_xlim(years[0], years[-1])
+                ax.set_ylim(-bottom, top)
+                upper = 10 if top > 10 else 5
+                ax.set_yticks([-10, 0, upper], ["10", "0", str(upper)] if r == 0 else [])
+                last_row = e == len(experiment_labels) - 1
+                ax.set_xticks([2100, 2200, 2300], ["2100", "2200", "2300"] if last_row else [])
+                if last_row:
+                    ax.get_xticklabels()[-1].set_horizontalalignment("right")
+                if e == 0:
+                    fig.text((x + width / 2) / size[0], (size[1] - 0.13) / size[1], regions[r], fontsize=8.5,
+                             ha="center", va="center", color=tuple(0.65 * base))
+                if e == 0 and r == 0:
+                    ax.text(years[-1] - 4, top - 0.4, "Abatement ↑", ha="right", va="top", fontsize=7.5)
+                    ax.text(years[0] + 4, -bottom + 0.4, "Damages ↓", ha="left", va="bottom", fontsize=7.5)
+        fig.text(0.12 / size[0], 0.5, "% of the group's own consumption before abatement and damages",
+                 rotation=90, va="center", ha="center", fontsize=8.5)
+        handles = [mpatches.Patch(facecolor=str(1 - 0.7 * strength[g]), edgecolor="black", ls=styles[g],
+                                  lw=0.6, label=names[g]) for g in range(3)]
+        fig.legend(handles=handles, loc="lower center", ncols=3, frameon=False, fontsize=7.5,
+                   handlelength=1.6, columnspacing=1.2)
+    return fig

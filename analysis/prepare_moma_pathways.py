@@ -16,6 +16,11 @@ ACTION_COLUMNS = [f"a{i}" for i in range(len(REGION_CODES))]
 WELFARE_COLUMNS = [f"welfare_{i}" for i in range(len(REGION_CODES))]
 RISK_COLUMN = "fraction_above_threshold"
 EXPERIMENTS = ("baseline", "income_groups", "zero_discounting_all")
+# All seven can be prepared one at a time; EXPERIMENTS is what the main-text figures load together.
+ALL_EXPERIMENTS = EXPERIMENTS + (
+    "survey_discounting", "demographic_discounting", "zero_discounting_developing",
+    "income_groups_regional_discounting",
+)
 ECONOMIC_FLOWS = ("abatement_cost", "economic_damage", "consumption")
 MONETARY_FIELDS = ("abatement_spending", "climate_damages", "consumption")
 IMPACT_UNITS = "2005 USD PPP per person per year"
@@ -189,7 +194,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
     parser.add_argument("--archetypes", type=Path, default=Path("config/moma_paper_archetypes.csv"))
-    parser.add_argument("--experiment", choices=EXPERIMENTS, default="baseline")
+    parser.add_argument("--experiment", choices=ALL_EXPERIMENTS, default="baseline")
     parser.add_argument("--ensemble-size", choices=(50, 1001), type=int, default=1001)
     parser.add_argument("--output", type=Path)
     if "OMP_NUM_THREADS" not in os.environ:

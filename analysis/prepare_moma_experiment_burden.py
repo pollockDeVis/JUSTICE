@@ -1,0 +1,49 @@
+"""Save yearly regional abatement spending and damages of each experiment's welfare-focused policy.
+
+Same method as prepare_moma_burden.py (Figure 5), applied to all seven experiments.
+"""
+
+import argparse
+from multiprocessing import get_context
+import os
+from pathlib import Path
+
+import numpy as np
+
+from prepare_moma_burden import FIELDS, sum_batch
+from prepare_moma_experiment_spending import welfare_focused
+from prepare_moma_pathways import ALL_EXPERIMENTS, REGION_CODES
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=Path("../moma_hpc/results/notebook_data"))
+    parser.add_argument("--output", type=Path, default=Path("data/moma_paper/experiment_burden_1001.npz"))
+    args = parser.parse_args()
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    data_dir, output = args.data_dir.resolve(), args.output.resolve()
+    members = np.arange(1, 1002)
+
+    profiles, means = [], {name: [] for name in FIELDS}
+    with get_context("spawn").Pool(2, maxtasksperchild=1) as pool:
+        for experiment in ALL_EXPERIMENTS:
+            run = data_dir / experiment
+            actions = welfare_focused(run)
+            tasks = [(data_dir / "model_code", run, [actions], batch) for batch in np.array_split(members, 8)]
+            results = pool.map(sum_batch, tasks, chunksize=1)
+            years = results[0][0]
+            for name in FIELDS:
+                means[name].append(sum(result[1][name][0] for result in results) / len(members))
+            profiles.append("".join("ABCDE"[action] for action in actions))
+            print(f"finished {experiment}: {profiles[-1]}", flush=True)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        output, experiments=ALL_EXPERIMENTS, profiles=profiles, regions=REGION_CODES, years=years, members=members,
+        **{name: np.stack(value) for name, value in means.items()},
+    )
+    print(f"Saved {output}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
