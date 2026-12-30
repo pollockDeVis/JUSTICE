@@ -7294,40 +7294,53 @@ def plot_moma_policy_parameters(candidates, regions, archetypes):
 
 
 def plot_moma_tradeoff_grid(prepared, titles, welfare_columns, regions, *, risk_limits):
-    """Regional welfare trade-offs of four experiments, 2 by 2, drawn as in Figure 2.
+    """Regional welfare trade-offs of the seven experiments, drawn as in Figure 2.
 
-    ``prepared`` maps an experiment to ``(tradeoffs, welfare_focused_profile)``.
+    ``prepared`` maps an experiment to ``(tradeoffs, (uniform, lowest_fraction, welfare_focused))``.
     """
     style = _MOMA_TRADEOFF_STYLE
+    # line style, marker and marker size of the uniform, lowest-fraction and welfare-focused outcomes
+    looks = (("Uniform", (0, (3.6, 2.0)), "o", 5.6), ("Lowest fraction", (0, (0.9, 1.3)), "D", 4.6),
+             ("Welfare-focused", "-", "s", 3.8))
+    width = 2.3
     with plt.rc_context(_MOMA_FIGURE_RC):
-        fig = plt.figure(figsize=(6.6, 6.4))
+        fig = plt.figure(figsize=(7.2, 9.6))
         cmap = LinearSegmentedColormap.from_list("exceedance", style["risk_colors"])
         colors = cm.ScalarMappable(norm=mcolors.Normalize(*risk_limits), cmap=cmap)
-        positions = ((0.085, 0.605, 0.40, 0.245), (0.565, 0.605, 0.40, 0.245),
-                     (0.085, 0.175, 0.40, 0.245), (0.565, 0.175, 0.40, 0.245))
         labels = [fill(region, width=12) for region in regions]
         labels[3] = "OECD\n& EU"
         for index, (key, title) in enumerate(titles.items()):
-            tradeoffs, benchmark = prepared[key]
-            ax = fig.add_axes(positions[index])
-            _draw_moma_tradeoffs(ax, tradeoffs, {benchmark: "-"}, welfare_columns, regions, colors)
-            ax.set_xlim(-0.10, len(regions) - 0.88)
-            ax.set_xticks(np.arange(len(regions)), labels, fontsize=6.25)
-            ax.set_ylabel("Normalized regional welfare" if index % 2 == 0 else "", fontsize=7.5)
+            tradeoffs, picks = prepared[key]
+            column, row = index % 2, index // 2
+            ax = fig.add_axes((0.085 + column * 0.485, 0.775 - row * 0.243, 0.40, 0.168))
+            _draw_moma_tradeoffs(ax, tradeoffs, {profile: look[1] for profile, look in zip(picks, looks)},
+                                 welfare_columns, regions, colors)
+            for patch in ax.patches:
+                if patch.get_linewidth() == style["highlight_width"]:
+                    patch.set_capstyle("butt")  # round caps would close the dashes
+                    patch.set_linewidth(width)
+            for order, (profile, (_, _, marker, size)) in enumerate(zip(picks, looks)):
+                ax.plot(np.arange(len(regions)), tradeoffs.loc[profile, welfare_columns].to_numpy(float),
+                        ls="none", marker=marker, ms=size, mfc=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
+                        mec=style["edge_color"], mew=0.7, zorder=6 + order, clip_on=False)
+            ax.set_xlim(-0.12, len(regions) - 0.88)
+            ax.set_ylim(-0.03, 1.04)
+            ax.set_xticks(np.arange(len(regions)), labels, fontsize=6.3)
+            ax.set_ylabel("Normalized regional welfare" if column == 0 else "", fontsize=7.5)
             ax.tick_params(axis="y", labelsize=7)
             box = ax.get_position()
-            fig.text(box.x0 - 0.05, box.y1 + 0.085, "abcd"[index], fontweight="bold", va="center")
-            fig.text((box.x0 + box.x1) / 2, box.y1 + 0.075, f"{title}\n({len(tradeoffs)} equilibria)",
+            fig.text(box.x0 - 0.055, box.y1 + 0.030, "abcdefg"[index], fontweight="bold", va="center", fontsize=9)
+            fig.text((box.x0 + box.x1) / 2, box.y1 + 0.030, f"{title}\n({len(tradeoffs)} equilibria)",
                      ha="center", va="center", fontweight="bold", fontsize=7.4, linespacing=1.15)
-            handle = Line2D([], [], label="Welfare-focused", linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
-                            color=colors.to_rgba(tradeoffs.loc[benchmark, "exceedance"]))
-            fig.legend(handles=[handle], loc="center", bbox_to_anchor=((box.x0 + box.x1) / 2, box.y1 + 0.022),
-                       frameon=False, handlelength=2.4, handletextpad=0.5, borderaxespad=0, fontsize=7.1)
-        color_ax = fig.add_axes((0.245, 0.056, 0.51, 0.017))
+        handles = [Line2D([], [], label=label, ls=ls, lw=width, color="#555555", marker=marker, ms=size,
+                          mec=style["edge_color"], dash_capstyle="butt") for label, ls, marker, size in looks]
+        fig.legend(handles=handles, loc="center left", bbox_to_anchor=(0.62, 0.165), frameon=False, fontsize=8.5,
+                   handlelength=4.2, labelspacing=0.8, title="Outcome", title_fontsize=8.5, alignment="left")
+        color_ax = fig.add_axes((0.585, 0.082, 0.37, 0.011))
         bar = fig.colorbar(colors, cax=color_ax, orientation="horizontal", ticks=style["colorbar_ticks"])
         bar.ax.xaxis.set_label_position("top")
-        bar.set_label("Fraction above 2 °C in 2100 (%)", labelpad=4)
-        bar.ax.tick_params(length=2.5, width=0.65, pad=2)
+        bar.set_label("Fraction above 2 °C in 2100 (%)", labelpad=4, fontsize=8)
+        bar.ax.tick_params(length=2.5, width=0.65, pad=2, labelsize=7.5)
         bar.outline.set_visible(False)
         bar.solids.set_rasterized(False)
         bar.solids.set_edgecolor("face")
