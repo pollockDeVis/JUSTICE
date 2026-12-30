@@ -4,7 +4,10 @@ This module contains methods to visualize different kinds of output data from th
 
 from __future__ import annotations
 from ema_workbench.analysis import plotting, Density, parcoords
+from matplotlib.colors import to_rgba
+import textwrap
 import matplotlib.pyplot as plt
+from matplotlib.patheffects import withStroke
 import pandas as pd
 import numpy as np
 import seaborn as sns
@@ -40,6 +43,7 @@ import plotly.colors as pc
 from matplotlib.patches import PathPatch
 import matplotlib.path as mpath
 from justice.util.regional_configuration import build_macro_region_mapping
+import matplotlib
 import matplotlib.patches as mpatches
 import matplotlib.lines as mlines
 
@@ -6463,9 +6467,12 @@ _MOMA_TRADEOFF_STYLE = {
     "risk_colors": ("#125694", "#4691c3", "#9ac8de", "#f8b45b", "#e4642c", "#b62430"),
     "colorbar_ticks": (30, 50, 70, 88),
     "guide": "#a7adb3",
-    "background_alpha": 0.085,
-    "background_width": 0.30,
-    "highlight_width": 1.40,
+    "background_alpha": 0.17,
+    "warm_boost": 2.2,
+    "background_width": 0.45,
+    "highlight_width": 1.90,
+    "highlight_edge": 3.3,
+    "edge_color": "#1a1a1a",
     "bundle_strength": 0.38,
     "bundle_levels": 5,
 }
@@ -6485,6 +6492,12 @@ def _moma_welfare_curve(values, bundle_strength, bundle_levels):
     return mpath.Path(vertices, codes)
 
 
+def _moma_line_edge():
+    """Dark edge that sets a selected curve apart from the thin ones of a similar color."""
+    style = _MOMA_TRADEOFF_STYLE
+    return [withStroke(linewidth=style["highlight_edge"], foreground=style["edge_color"])]
+
+
 def _draw_moma_tradeoffs(ax, tradeoffs, highlight_styles, welfare_columns, regions, colors,
                          *, background_alpha=None):
     """Draw one curve per profile and mark the selected outcomes."""
@@ -6493,7 +6506,8 @@ def _draw_moma_tradeoffs(ax, tradeoffs, highlight_styles, welfare_columns, regio
         background_alpha = style["background_alpha"]
     x = np.arange(len(regions))
     ax.vlines(x, 0, 1, color=style["guide"], lw=0.65)
-    for profile, row in tradeoffs.iterrows():
+    # warmest last, so the fewer warm curves are not hidden under the blue ones
+    for profile, row in tradeoffs.sort_values("exceedance").iterrows():
         highlighted = profile in highlight_styles
         width = style["highlight_width"] if highlighted else style["background_width"]
         curve = _moma_welfare_curve(
@@ -6502,12 +6516,17 @@ def _draw_moma_tradeoffs(ax, tradeoffs, highlight_styles, welfare_columns, regio
             style["bundle_levels"],
         )
         color = colors.to_rgba(row["exceedance"])
+        alpha = background_alpha
+        if colors.norm(row["exceedance"]) > 0.5:
+            alpha = min(1, alpha * style["warm_boost"])
         patch = PathPatch(
             curve, facecolor="none", edgecolor=color, linewidth=width, capstyle="round",
             linestyle=highlight_styles.get(profile, "-"),
-            alpha=1 if highlighted else background_alpha,
+            alpha=1 if highlighted else alpha,
             zorder=4 if highlighted else 1,
         )
+        if highlighted:
+            patch.set_path_effects(_moma_line_edge())
         ax.add_patch(patch)
 
     ax.set(xlim=(-0.22, len(regions) - 0.65), ylim=(-0.012, 1.025),
@@ -6561,9 +6580,9 @@ def plot_moma_regional_tradeoffs(
         if highlighted_profiles:
             handles = [
                 Line2D(
-                    [], [], label=label, linestyle=highlight_styles[profile],
+                    [], [], label=label, linestyle="-" if highlight_styles[profile] == "-" else (0, (2.4, 1.2)),
                     color=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
-                    linewidth=style["highlight_width"],
+                    linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
                 )
                 for profile, label in highlighted_profiles.items()
             ]
@@ -6578,8 +6597,8 @@ def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_lab
     """Combine the three main experiments with one shared exceedance scale."""
     positions = (
         (0.127, 0.565, 0.837, 0.305),
-        (0.127, 0.212, 0.375, 0.231),
-        (0.575, 0.212, 0.375, 0.231),
+        (0.127, 0.212, 0.375, 0.205),
+        (0.575, 0.212, 0.375, 0.205),
     )
     style = _MOMA_TRADEOFF_STYLE
     with plt.rc_context(_MOMA_FIGURE_RC):
@@ -6598,24 +6617,21 @@ def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_lab
                 for profile in highlights:
                     if profile == dashed_profile:
                         line_styles[profile] = (0, (7, 2.5))
-                    elif profile != benchmark:
-                        line_styles[profile] = (0, (5, 1.8, 1, 1.8))
             _draw_moma_tradeoffs(
                 ax, tradeoffs, line_styles, welfare_columns, regions, colors,
-                background_alpha=0.155 if index == 2 else None,
             )
             box = ax.get_position()
-            heading_y = 0.958 if index == 0 else 0.469
+            heading_y = 0.958 if index == 0 else 0.473
             letter_x = box.x0 - (0.061 if index == 2 else 0.076)
             fig.text(letter_x, heading_y, "abc"[index], fontweight="bold", va="center")
-            fig.text((box.x0 + box.x1) / 2, heading_y, f"{heading} ({len(tradeoffs)})",
+            fig.text((box.x0 + box.x1) / 2, heading_y, f"{heading}{' ' if index == 0 else chr(10)}({len(tradeoffs)} equilibria)",
                      ha="center", va="center", fontweight="bold", fontsize=8.0 if index == 0 else 7.4)
             if index == 0:
                 handles = [
                     Line2D(
-                        [], [], label=label, linestyle=line_styles[profile],
+                        [], [], label=label, linestyle="-" if line_styles[profile] == "-" else (0, (2.4, 1.2)),
                         color=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
-                        linewidth=style["highlight_width"],
+                        linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
                     )
                     for profile, label in baseline_labels.items()
                 ]
@@ -6630,6 +6646,10 @@ def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_lab
                 ax.set_ylabel("")
                 ax.tick_params(axis="x", pad=3)
                 ax.tick_params(axis="y", labelsize=7)
+                handle = Line2D([], [], label="Welfare-focused", linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
+                                color=colors.to_rgba(tradeoffs.loc[benchmark, "exceedance"]))
+                fig.legend(handles=[handle], loc="center", bbox_to_anchor=((box.x0 + box.x1) / 2, 0.435),
+                           frameon=False, handlelength=2.4, handletextpad=0.5, borderaxespad=0, fontsize=7.1)
 
         colorbar = fig.colorbar(
             colors, cax=colorbar_axis, orientation="horizontal", ticks=style["colorbar_ticks"],
@@ -6643,68 +6663,16 @@ def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_lab
     return fig
 
 
+# Fair and ambitious, Reversed burden, Welfare-focused, and Welfare-focused from the
+# intragenerational and intergenerational experiments (cooler blue to warmer red, as Figure 2).
 _MOMA_PATHWAY_STYLES = (
-    ("#1B9E77", "solid"),
-    ("#8DA0CB", "longdash"),
-    ("#FC8D62", "dot"),
-    ("#79528C", "dashdot"),
-    ("#937225", "dash"),
+    ("#1F3B73", "solid"),
+    ("#6F93CC", "longdash"),
+    ("#B62430", "solid"),
+    ("#E0857B", "dash"),
+    ("#8A6D3B", "dashdot"),
 )
-_MOMA_NO_MITIGATION_STYLE = {"color": "gray", "dash": "dash", "width": 1.3}
-
-
-def _add_moma_pathway_pair(fig, row, col, years, medians, endpoint_members, labels, title, *,
-                           domain, top, height, reference=None, panel_letter=None, showlegend=True):
-    """Add median pathways and 2100 distributions on a common vertical scale."""
-    if reference is not None:
-        fig.add_trace(go.Scatter(
-            x=years, y=reference, mode="lines", name="No mitigation",
-            line=_MOMA_NO_MITIGATION_STYLE, legendrank=0, showlegend=showlegend,
-        ), row=row, col=col)
-
-    for index, (label, (color, dash)) in enumerate(zip(labels, _MOMA_PATHWAY_STYLES)):
-        fig.add_trace(go.Scatter(
-            x=years, y=medians[index], mode="lines", name=label.replace(" (", "<br>("),
-            line={"color": color, "dash": dash, "width": 1.7},
-            legendrank=index + 1, showlegend=showlegend,
-        ), row=row, col=col)
-        values = endpoint_members[index]
-        fig.add_trace(go.Box(
-            x=np.full(len(values), index), y=values, name=label,
-            marker_color=color, line={"color": color, "width": 1.05},
-            width=0.63, boxpoints=False, quartilemethod="linear", showlegend=False,
-        ), row=row, col=col + 1)
-
-    lower = top - height
-    left, right = domain
-    width = right - left
-    bounds = None if reference is None else [
-        0, 1.07 * max(medians.max(), endpoint_members.max(), reference.max()),
-    ]
-    path_axes = {"showline": True, "linecolor": "black", "linewidth": 0.8, "ticks": "outside"}
-    fig.update_xaxes(
-        domain=[left, left + 0.73 * width], range=[years[0] - 2, years[-1] + 2],
-        tickvals=[2025, 2050, 2075, 2100], **path_axes, row=row, col=col,
-    )
-    fig.update_yaxes(domain=[lower, top], range=bounds, nticks=4, **path_axes, row=row, col=col)
-    fig.update_xaxes(
-        domain=[left + 0.77 * width, right], range=[-0.60, len(labels) - 0.40],
-        showticklabels=False, ticks="", row=row, col=col + 1,
-    )
-    path_yaxis = fig.get_subplot(row, col).yaxis
-    fig.update_yaxes(
-        domain=[lower, top], matches=path_yaxis.plotly_name.replace("axis", ""),
-        showticklabels=False, showline=False, ticks="", row=row, col=col + 1,
-    )
-    fig.add_annotation(
-        x=(left + right) / 2, y=top, yshift=6, xref="paper", yref="paper", text=title,
-        xanchor="center", yanchor="bottom", showarrow=False, font={"size": 11},
-    )
-    if panel_letter is not None:
-        fig.add_annotation(
-            x=left, y=top, yshift=6, xref="paper", yref="paper", text=f"<b>{panel_letter}</b>",
-            xanchor="left", yanchor="bottom", showarrow=False, font={"size": 12},
-        )
+_MOMA_OUTCOME_LINES = ("-", (0, (6, 2)), "-", (0, (2, 2)), (0, (6, 2, 1.5, 2)))
 
 
 def _style_moma_pathway_figure(fig, width, height, legend_y, top_margin, entrywidth):
@@ -6719,39 +6687,83 @@ def _style_moma_pathway_figure(fig, width, height, legend_y, top_margin, entrywi
 
 
 def plot_moma_temperature(years, medians, endpoint_members, outcome_labels):
-    """Plot global warming and the member distributions in 2100."""
-    fig = make_subplots(rows=1, cols=2)
-    _add_moma_pathway_pair(
-        fig, 1, 1, years, medians, endpoint_members, outcome_labels, "Global temperature",
-        domain=(0.0, 1.0), top=1.0, height=1.0,
-    )
-    fig.update_yaxes(title_text="Warming (°C)", row=1, col=1)
-    fig.add_hline(y=2, line_color="gray", line_dash="dot", line_width=0.8, row=1, col=1)
-    _style_moma_pathway_figure(fig, width=468, height=347, legend_y=1.60, top_margin=114, entrywidth=145)
+    """Plot median global temperature over time and its uncertainty in 2100.
+
+    medians is (outcome, year) and endpoint_members is (outcome, member) in 2100.
+    Boxes show the middle half of the members and whiskers the full range.
+    """
+    colors = [color for color, _ in _MOMA_PATHWAY_STYLES]
+    lines = _MOMA_OUTCOME_LINES
+    box_names = [label.replace(" (", "\n(") for label in outcome_labels]
+    with plt.rc_context({**_MOMA_FIGURE_RC, "savefig.bbox": "standard"}):
+        fig = plt.figure(figsize=(7.2, 3.7))
+        ax = fig.add_axes([0.065, 0.28, 0.565, 0.64])
+        boxes = fig.add_axes([0.665, 0.28, 0.325, 0.64], sharey=ax)
+        for index, label in enumerate(outcome_labels):
+            color = colors[index]
+            ax.plot(years, medians[index], color=color, ls=lines[index], lw=2.0, label=label,
+                    zorder=3 + index * 0.1)
+            boxes.boxplot(
+                endpoint_members[index], positions=[index], widths=0.6, whis=(0, 100),
+                patch_artist=True,
+                boxprops={"facecolor": to_rgba(color, 0.55), "edgecolor": color, "linewidth": 1.1},
+                medianprops={"color": "#111111", "linewidth": 1.4},
+                whiskerprops={"color": color, "linewidth": 1.1},
+                capprops={"color": color, "linewidth": 1.1},
+            )
+        for panel in (ax, boxes):
+            panel.axhline(2, color="#222222", lw=0.7, zorder=0)
+        ax.text(years[0] + 2, 2.04, "2 °C", ha="left", va="bottom", fontsize=8)
+        ax.set_xlim(years[0] - 2, years[-1] + 2)
+        ax.set_ylim(min(0.95, endpoint_members.min() - 0.15), max(4.75, endpoint_members.max() + 0.15))
+        ax.set_yticks([1, 2, 3, 4])
+        ax.set_xticks([2025, 2050, 2075, 2100])
+        ax.set_ylabel("Global temperature (°C)")
+        ax.legend(loc="upper left", frameon=False, fontsize=8, handlelength=2.6, labelspacing=0.45,
+                  borderaxespad=0.2)
+        ax.set_title("Median over time", fontsize=9, pad=6, loc="left")
+        ax.spines[["top", "right"]].set_visible(False)
+        boxes.set_xlim(-0.55, len(outcome_labels) - 0.45)
+        boxes.set_xticks(range(len(outcome_labels)), box_names, fontsize=7, rotation=40,
+                         ha="right", rotation_mode="anchor", linespacing=1.0)
+        boxes.tick_params(axis="x", length=0, pad=2)
+        boxes.tick_params(axis="y", left=False, labelleft=False)
+        boxes.spines[["top", "right", "left", "bottom"]].set_visible(False)
+        boxes.set_title("Temperature uncertainty in 2100", fontsize=9, pad=6, loc="left")
     return fig
 
 
-def plot_moma_regional_pathways(years, medians, endpoint_members, no_mitigation, regions, outcome_labels):
-    """Plot regional emissions with room for each trajectory and endpoint distribution."""
-    fig = make_subplots(rows=3, cols=4, specs=[[{}, {}, {}, {}], [{}, {}, {}, {}], [{}, {}, None, None]])
-    layout = (
-        (1, 1, 1.0, (0.0, 0.455)),
-        (1, 3, 1.0, (0.545, 1.0)),
-        (2, 1, 0.66, (0.0, 0.455)),
-        (2, 3, 0.66, (0.545, 1.0)),
-        (3, 1, 0.32, (0.2725, 0.7275)),
-    )
-    for index, (region, (row, col, top, domain)) in enumerate(zip(regions, layout)):
-        _add_moma_pathway_pair(
-            fig, row, col, years, medians[:, index], endpoint_members[:, index],
-            outcome_labels, region, domain=domain, top=top, height=0.237,
-            reference=no_mitigation[index], panel_letter="abcde"[index], showlegend=index == 0,
-        )
-    fig.add_annotation(
-        x=-0.074, y=0.51, xref="paper", yref="paper", text="CO₂ emissions (GtCO₂ per year)",
-        textangle=-90, showarrow=False, font={"size": 11},
-    )
-    _style_moma_pathway_figure(fig, width=672, height=605, legend_y=1.222, top_margin=104, entrywidth=165)
+def plot_moma_regional_pathways(years, medians, no_mitigation, regions, outcome_labels):
+    """Plot median regional CO₂ emissions, one panel per region with its own scale.
+
+    medians is (outcome, region, year) and no_mitigation is (region, year).
+    """
+    colors = [color for color, _ in _MOMA_PATHWAY_STYLES]
+    with plt.rc_context({**_MOMA_FIGURE_RC, "font.size": 8, "savefig.bbox": "standard"}):
+        fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.4))
+        fig.subplots_adjust(left=0.07, right=0.985, bottom=0.07, top=0.93, wspace=0.24, hspace=0.36)
+        for region_index, (region, ax) in enumerate(zip(regions, axes.flat)):
+            ax.plot(years, no_mitigation[region_index], color="black", lw=2.0, ls=(0, (0.05, 2.0)),
+                    dash_capstyle="round", label="SSP2 baseline emissions")
+            for index, label in enumerate(outcome_labels):
+                ax.plot(years, medians[index, region_index], color=colors[index],
+                        ls=_MOMA_OUTCOME_LINES[index], lw=1.8, label=label, zorder=3 + index * 0.1)
+                if _MOMA_OUTCOME_LINES[index] != "-":  # close the last dash at the end year
+                    ax.plot(years[-3:], medians[index, region_index, -3:], color=colors[index],
+                            lw=1.8, solid_capstyle="butt", zorder=3 + index * 0.1)
+            top = max(no_mitigation[region_index].max(), medians[:, region_index].max())
+            ax.set_ylim(-0.035 * top, 1.08 * top)
+            ax.set_xlim(years[0] - 2, years[-1] + 2)
+            ax.set_xticks([2025, 2050, 2075, 2100])
+            ax.yaxis.set_major_locator(plt.MaxNLocator(4))
+            ax.set_title(region, fontsize=9, loc="left", pad=5)
+            ax.spines[["top", "right"]].set_visible(False)
+        axes[1, 2].axis("off")
+        handles, labels = axes[0, 0].get_legend_handles_labels()
+        axes[1, 2].legend(handles, [label.replace(" (", "\n(") for label in labels],
+                          loc="center left", bbox_to_anchor=(-0.08, 0.5), frameon=False, fontsize=8,
+                          handlelength=2.6, labelspacing=0.7, borderaxespad=0)
+        fig.supylabel("CO₂ emissions (GtCO₂ per year)", x=0.008, fontsize=8.5)
     return fig
 
 
@@ -6824,7 +6836,8 @@ def plot_moma_regional_impacts(values, interval, regions, outcome_labels):
     return fig
 
 
-_MOMA_REGION_COLORS = ("#0072B2", "#E69F00", "#009E73", "#CC79A7", "#8C8C8C")
+# Asia, Latin America, Middle East & Africa, OECD & EU, Reforming Economies (same as the region map)
+_MOMA_REGION_COLORS = ("#FC8D62", "#5D69B1", "#DAA51B", "#2F8AC4", "#99C945")
 
 
 def plot_moma_burden_stack(years, abatement, damages, gross_output, regions, outcome_labels):
@@ -6836,6 +6849,12 @@ def plot_moma_burden_stack(years, abatement, damages, gross_output, regions, out
     world = gross_output.sum(axis=1, keepdims=True)
     spent, left = 100 * abatement / world, 100 * damages / world
     top, bottom = spent.sum(axis=1).max() + 1, left.sum(axis=1).max() + 0.8
+    # Reforming Economies is too small to see, so label its share of its own gross output
+    small = list(regions).index("Reforming Economies")
+    window = np.asarray(years) <= 2100
+    own_up, own_down = (100 * x[:, small, window].sum(axis=1) / gross_output[:, small, window].sum(axis=1)
+                        for x in (abatement, damages))
+    dark = tuple(0.65 * np.array(matplotlib.colors.to_rgb(_MOMA_REGION_COLORS[small])))
     with plt.rc_context(_MOMA_FIGURE_RC):
         fig, axes = plt.subplots(1, len(outcome_labels), figsize=(7.2, 4.2), sharey=True,
                                  layout="constrained")
@@ -6859,10 +6878,29 @@ def plot_moma_burden_stack(years, abatement, damages, gross_output, regions, out
         axes[0].set_ylabel("% of world gross output")
         x = years[-1] - 4
         axes[0].text(x, top - 0.7, "Spent on\nabatement ↑", ha="right", va="center", fontsize=7)
-        axes[0].text(x, 0.8 - bottom, "Damage\nstill left ↓", ha="right", va="center", fontsize=7)
+        axes[0].text(x, 0.8 - bottom, "Damages ↓", ha="right", va="center", fontsize=7)
+        for k, ax in enumerate(axes):
+            name = "Reforming\nEconomies\n" if k == 0 else ""
+            peak = np.argmax(spent[k, small])
+            far = np.searchsorted(years, 2130)
+            top_point = spent[k, :, peak].sum() - spent[k, small, peak] / 2
+            # offsets are in points, so the leader lines stay short in every panel
+            for text, point, offset, align in (
+                (f"{name}{own_up[k]:.1f}%", (years[peak], top_point),
+                 (20, -12) if k == 0 else (14, 6) if top_point > 3 else (12, 22), ("left", "center")),
+                (f"{own_down[k]:.1f}%",
+                 (years[far], -(left[k, :, far].sum() - left[k, small, far] / 2)),
+                 (-10, -13), ("center", "top")),
+            ):
+                ax.annotate(text, xy=point, xytext=offset, textcoords="offset points",
+                            ha=align[0], va=align[1], fontsize=7, fontweight="bold", color=dark,
+                            linespacing=1.0,
+                            arrowprops=dict(arrowstyle="-", color=dark, lw=0.6, shrinkA=1, shrinkB=0))
         handles, names = axes[0].get_legend_handles_labels()
         fig.legend(handles, names, loc="outside lower center", ncols=len(regions), fontsize=7.5,
-                   frameon=False, handlelength=0.9, columnspacing=1.0, handletextpad=0.4)
+                   frameon=False, handlelength=0.9, columnspacing=1.0, handletextpad=0.4,
+                   title="Green percentages are Reforming Economies' own abatement (top) and damages "
+                         "(bottom), as % of its own gross output, 2025 to 2100", title_fontsize=7)
     return fig
 
 
@@ -7031,6 +7069,124 @@ def save_moma_plotly_figure(fig, output_stem):
     fig.write_image(output_stem.with_suffix(".png"), scale=_MOMA_PREVIEW_DPI / 96)
 
 
+def plot_moma_same_warming(years, abatement, gross_output, regions, titles):
+    """Show who pays in two policies with the same warming, as variable-width bars.
+
+    ``abatement`` and ``gross_output`` have shape (policy, region, year, member).
+    Amounts are summed over the years up to 2100. Both panels order the regions by
+    their bar height in the first policy. Bar height is abatement spending as % of the
+    region's own gross output, width is its share of world gross output and area is
+    what it pays. The number on each bar is the share of the world's spending.
+    """
+    window = np.asarray(years) <= 2100
+    spent = abatement[:, :, window].sum(axis=2)
+    output = gross_output[:, :, window].sum(axis=2)
+    height = 100 * (spent / output).mean(axis=-1)
+    width = 100 * (output / output.sum(axis=1, keepdims=True)).mean(axis=-1)
+    share = 100 * (spent / spent.sum(axis=1, keepdims=True)).mean(axis=-1)
+    order = np.argsort(-height[0], kind="stable")
+
+    size = (7.2, 3.55)
+    top = max(6.4, height.max() + 0.7)
+
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig = plt.figure(figsize=size)
+
+        def place(x, y, text, **kwargs):
+            fig.text(x / size[0], y / size[1], text, ha="left", va="center", **kwargs)
+
+        for policy, (text_x, axes_x) in enumerate(((0.08, 0.5), (3.74, 4.04))):
+            place(text_x, 3.12, titles[policy], fontsize=9.5, fontweight="bold")
+            ax = fig.add_axes((axes_x / size[0], 0.48 / size[1], 3.02 / size[0], 2.3 / size[1]))
+            left = 0.0
+            for position, i in enumerate(order):
+                h, w, color = height[policy, i], width[policy, i], _MOMA_REGION_COLORS[i]
+                ax.bar(left, h, w, align="edge", color=color, edgecolor="white", linewidth=0.8)
+                label = f"{share[policy, i]:.0f}%" if share[policy, i] >= 1 else "<1%"
+                dark = tuple(0.65 * np.array(matplotlib.colors.to_rgb(color)))
+                if w > 12 and h > 0.8:
+                    light = np.dot(matplotlib.colors.to_rgb(color), (0.299, 0.587, 0.114)) < 0.55
+                    ax.text(left + w / 2, 0.2, label, ha="center", va="bottom", fontsize=8.5,
+                            color="white" if light else "black")
+                else:
+                    # A label wider than its bar must clear a taller neighbour on its right.
+                    neighbour = height[policy, order[position + 1]] if position + 1 < len(order) else 0
+                    if w < 7 and neighbour > h + 0.3:
+                        ax.plot([left + w / 2] * 2, [h + 0.05, neighbour + 0.1], color=dark, lw=0.6)
+                        ax.text(left + 0.3, neighbour + 0.12, label, ha="left", va="bottom",
+                                fontsize=8.5, color=dark)
+                    else:
+                        ax.text(left + 0.3, h + 0.1, label, ha="left", va="bottom", fontsize=8.5,
+                                color=dark)
+                left += w
+            ax.set_xlim(0, 100)
+            ax.set_ylim(0, top)
+            ax.set_yticks(np.arange(0, top, 2))
+            ax.set_xlabel("Share of world gross output (%)", labelpad=2)
+            ax.spines[["top", "right"]].set_visible(False)
+            ax.tick_params(direction="out", length=2.5)
+            if policy == 0:
+                ax.set_ylabel("Abatement spending (% of own gross output)", fontsize=8, labelpad=3)
+        handles = [mpatches.Patch(color=color, label=name)
+                   for color, name in zip(_MOMA_REGION_COLORS, regions)]
+        fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.08 / size[0], 3.47 / size[1]),
+                   ncols=len(regions), frameon=False, fontsize=8, handlelength=1.0,
+                   handletextpad=0.4, columnspacing=1.0, borderaxespad=0, borderpad=0)
+    return fig
+
+
+def plot_moma_switch_test(table, regions, definition_titles):
+    """Every single-region switch away from the three archetypes.
+
+    One column per region and one row per welfare definition. table holds one row per
+    definition, policy, region and alternative candidate, as written by
+    analysis/prepare_moma_switch_test.py. Color is the region that switches and marker is
+    the archetype it starts from. Switches that do not lower welfare or raise the share of
+    members above 2 °C fall in the shaded area; those that pay off are circled.
+    definition_titles: dict from definition name to row label, in row order.
+    """
+    markers = {"Fair and ambitious": "o", "Reversed burden": "s", "Welfare-focused": "^"}
+    x, y = table["share_change_points"], table["welfare_change_pct"]
+    xlim, ylim = (x.min() - 4, x.max() + 4), (y.min() - 0.5, y.max() + 0.6)
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig, axes = plt.subplots(len(definition_titles), len(regions), figsize=(7.2, 5.4),
+                                 sharex=True, sharey=True)
+        fig.subplots_adjust(left=0.14, right=0.99, bottom=0.16, top=0.93, wspace=0.08, hspace=0.1)
+        for row, (definition, label) in zip(axes, definition_titles.items()):
+            for ax, region, color in zip(row, regions, _MOMA_REGION_COLORS):
+                ax.fill_between([xlim[0], 0], 0, ylim[1], color="#8c8c8c", alpha=0.16, lw=0, zorder=0)
+                ax.axhline(0, color="#999999", lw=0.6, zorder=1)
+                ax.axvline(0, color="#999999", lw=0.6, zorder=1)
+                panel = table[(table["definition"] == definition) & (table["region"] == region)]
+                for policy, marker in markers.items():
+                    dots = panel[panel["policy"] == policy]
+                    ax.scatter(dots["share_change_points"], dots["welfare_change_pct"], s=20,
+                               marker=marker, color=color, lw=0, alpha=0.9, zorder=3)
+                for dot in panel[panel["switches"]].itertuples():
+                    ax.scatter(dot.share_change_points, dot.welfare_change_pct, s=90,
+                               facecolor="none", edgecolor="black", lw=1.1, zorder=4)
+                ax.set_xlim(*xlim)
+                ax.set_ylim(*ylim)
+                ax.set_xticks([-20, 0, 20])
+                ax.spines[["top", "right"]].set_visible(False)
+                ax.tick_params(direction="out", length=2.5)
+            row[0].set_ylabel(label, fontsize=8.5)
+        for ax, region in zip(axes[0], regions):
+            ax.set_title(textwrap.fill(region, 14), fontsize=8.5, loc="left")
+        fig.text(0.025, 0.55, "Welfare change of the switching region (% of yearly consumption)",
+                 rotation=90, ha="center", va="center", fontsize=8.5)
+        fig.text(0.565, 0.095, "Change in share of ensemble members above 2 °C in 2100 (percentage points)",
+                 ha="center", va="center", fontsize=8.5)
+        handles = [plt.matplotlib.lines.Line2D([], [], ls="none", marker=marker, color="#555555",
+                                               ms=5, label=policy)
+                   for policy, marker in markers.items()]
+        handles.append(plt.matplotlib.patches.Patch(color="#8c8c8c", alpha=0.3, label="Region would switch"))
+        fig.legend(handles=handles, title="Archetype the region starts from", loc="lower center",
+                   bbox_to_anchor=(0.565, 0.0), ncols=len(handles), frameon=False, fontsize=7.5,
+                   title_fontsize=7.5)
+    return fig
+
+
 def save_moma_figure(fig, output_stem):
     """Export a publication PDF and a 300 dpi PNG from a shared file stem."""
     output_stem = Path(output_stem)
@@ -7038,3 +7194,139 @@ def save_moma_figure(fig, output_stem):
     with plt.rc_context(_MOMA_FIGURE_RC):
         fig.savefig(output_stem.with_suffix(".pdf"))
         fig.savefig(output_stem.with_suffix(".png"), dpi=_MOMA_PREVIEW_DPI)
+
+
+def plot_moma_convergence(histories, titles):
+    """Hypervolume of each island (thin) and of the five islands merged (thick), for both seeds.
+
+    ``histories`` maps an experiment to ``{seed: (merged, islands)}``, two tables with the
+    columns ``evals`` and ``hv`` (``islands`` also has ``island``).
+    """
+    styles = {66: ("#2166ac", "-"), 555: ("#e08214", (0, (4, 2)))}
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig, axes = plt.subplots(2, 4, figsize=(7.2, 4.0), layout="constrained")
+        for ax, (key, title) in zip(axes.flat, titles.items()):
+            for seed, (color, line) in styles.items():
+                merged, islands = histories[key][seed]
+                for _, island in islands.groupby("island"):
+                    ax.plot(island.evals / 1000, island.hv, color=color, ls=line, lw=0.9, alpha=0.9)
+                ax.plot(merged.evals / 1000, merged.hv, color=color, ls=line, lw=1.8,
+                        label=f"Seed {seed}, five islands merged")
+            end = merged.evals.iloc[-1] / 1000
+            ax.set_title(title, fontsize=7.5)
+            ax.set_xticks([0, end / 2, end], ["0", f"{end / 2:.0f}", f"{end:.0f}"])
+            ax.set_xlim(0, end * 1.03)
+            ax.tick_params(labelsize=7)
+            ax.spines[["top", "right"]].set_visible(False)
+        handles, labels = axes.flat[0].get_legend_handles_labels()
+        for seed, (color, line) in styles.items():
+            handles.append(plt.Line2D([], [], color=color, ls=line, lw=0.9))
+            labels.append(f"Seed {seed}, one island")
+        axes.flat[-1].axis("off")
+        axes.flat[-1].legend(handles, labels, loc="center", frameon=False, fontsize=7)
+        fig.supxlabel("Evaluations per island (thousands)", fontsize=8.5)
+        fig.supylabel("Hypervolume (higher is better)", fontsize=8.5)
+    return fig
+
+
+def plot_moma_policy_parameters(candidates, regions, archetypes):
+    """Centers, radii and weights of the five candidate policies in each region.
+
+    ``candidates`` has one row per policy A to E and columns ``center r j``, ``radii r j``
+    and ``weights r j``. ``archetypes`` maps a name to its five-letter policy profile.
+    Each of the five basis functions has one center and radius per input (temperature,
+    temperature change, consumption per person) and one weight. Weights are shown as the
+    model uses them, divided by their sum.
+    """
+    def block(part, r, n):
+        return candidates[[f"{part} {r} {j}" for j in range(n)]].to_numpy(dtype=float)
+
+    colors = [color for color, _ in _MOMA_PATHWAY_STYLES]
+    scales = (("Centers", "PuOr_r", -1, 1), ("Radii", "viridis", 0, 5), ("Weights", "YlGnBu", 0, 0.5))
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig = plt.figure(figsize=(7.2, 6.4))
+        grid = fig.add_gridspec(5, 4, width_ratios=[15, 15, 5, 3.2], left=0.12, right=0.985, top=0.9,
+                                bottom=0.155, hspace=0.14, wspace=0.1)
+        for r, region in enumerate(regions):
+            weights = block("weights", r, 5)
+            values = (block("center", r, 15), block("radii", r, 15),
+                      weights / weights.sum(axis=1, keepdims=True))
+            for c, (data, (title, cmap, low, high)) in enumerate(zip(values, scales)):
+                ax = fig.add_subplot(grid[r, c])
+                image = ax.imshow(data, aspect="auto", cmap=cmap, vmin=low, vmax=high, interpolation="nearest")
+                ax.set_yticks(range(5), list("ABCDE") if c == 0 else [], fontsize=7)
+                ax.tick_params(length=0)
+                ax.spines[["top", "right", "left", "bottom"]].set_visible(False)
+                if c < 2:
+                    for k in range(1, 5):
+                        ax.axvline(3 * k - 0.5, color="white", lw=2.2)
+                    ax.set_xticks(range(15), ["T", "ΔT", "C"] * 5 if r == 4 else [], fontsize=5.5)
+                else:
+                    ax.set_xticks(range(5), [1, 2, 3, 4, 5] if r == 4 else [], fontsize=7)
+                if r == 0:
+                    ax.set_title(title, fontsize=8.5)
+                if c == 0:
+                    dark = tuple(0.7 * v for v in mcolors.to_rgb(_MOMA_REGION_COLORS[r]))
+                    ax.set_ylabel(fill(region, width=13), color=dark, fontsize=8, fontweight="bold", labelpad=6)
+                if r == 4:
+                    box = ax.get_position()
+                    cax = fig.add_axes((box.x0 + 0.01, 0.062, box.width - 0.02, 0.013))
+                    bar = fig.colorbar(image, cax=cax, orientation="horizontal", ticks=[low, (low + high) / 2, high])
+                    bar.outline.set_visible(False)
+                    cax.tick_params(labelsize=7, length=2)
+            ax = fig.add_subplot(grid[r, 3])
+            for k, (name, profile) in enumerate(archetypes.items()):
+                ax.scatter(k, "ABCDE".index(profile[r]), marker="s", s=34, color=colors[k], label=name)
+            ax.set(xlim=(-0.6, 2.6), ylim=(4.5, -0.5), xticks=[], yticks=[])
+            for spine in ax.spines.values():
+                spine.set_edgecolor("#cccccc")
+            if r == 0:
+                ax.set_title("Used by", fontsize=8.5)
+                fig.legend(*ax.get_legend_handles_labels(), loc="upper center", ncol=3, frameon=False,
+                           fontsize=7.5, bbox_to_anchor=(0.55, 0.995))
+        fig.text(0.45, 0.108, "Inside each of the 5 blocks: T = temperature, ΔT = temperature change, "
+                              "C = consumption per person", ha="center", fontsize=7)
+        fig.text(0.45, 0.012, "Color scales (one for each column of panels)", ha="center", fontsize=7)
+    return fig
+
+
+def plot_moma_tradeoff_grid(prepared, titles, welfare_columns, regions, *, risk_limits):
+    """Regional welfare trade-offs of four experiments, 2 by 2, drawn as in Figure 2.
+
+    ``prepared`` maps an experiment to ``(tradeoffs, welfare_focused_profile)``.
+    """
+    style = _MOMA_TRADEOFF_STYLE
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig = plt.figure(figsize=(6.6, 6.4))
+        cmap = LinearSegmentedColormap.from_list("exceedance", style["risk_colors"])
+        colors = cm.ScalarMappable(norm=mcolors.Normalize(*risk_limits), cmap=cmap)
+        positions = ((0.085, 0.605, 0.40, 0.245), (0.565, 0.605, 0.40, 0.245),
+                     (0.085, 0.175, 0.40, 0.245), (0.565, 0.175, 0.40, 0.245))
+        labels = [fill(region, width=12) for region in regions]
+        labels[3] = "OECD\n& EU"
+        for index, (key, title) in enumerate(titles.items()):
+            tradeoffs, benchmark = prepared[key]
+            ax = fig.add_axes(positions[index])
+            _draw_moma_tradeoffs(ax, tradeoffs, {benchmark: "-"}, welfare_columns, regions, colors)
+            ax.set_xlim(-0.10, len(regions) - 0.88)
+            ax.set_xticks(np.arange(len(regions)), labels, fontsize=6.25)
+            ax.set_ylabel("Normalized regional welfare" if index % 2 == 0 else "", fontsize=7.5)
+            ax.tick_params(axis="y", labelsize=7)
+            box = ax.get_position()
+            fig.text(box.x0 - 0.05, box.y1 + 0.085, "abcd"[index], fontweight="bold", va="center")
+            fig.text((box.x0 + box.x1) / 2, box.y1 + 0.075, f"{title}\n({len(tradeoffs)} equilibria)",
+                     ha="center", va="center", fontweight="bold", fontsize=7.4, linespacing=1.15)
+            handle = Line2D([], [], label="Welfare-focused", linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
+                            color=colors.to_rgba(tradeoffs.loc[benchmark, "exceedance"]))
+            fig.legend(handles=[handle], loc="center", bbox_to_anchor=((box.x0 + box.x1) / 2, box.y1 + 0.022),
+                       frameon=False, handlelength=2.4, handletextpad=0.5, borderaxespad=0, fontsize=7.1)
+        color_ax = fig.add_axes((0.245, 0.056, 0.51, 0.017))
+        bar = fig.colorbar(colors, cax=color_ax, orientation="horizontal", ticks=style["colorbar_ticks"])
+        bar.ax.xaxis.set_label_position("top")
+        bar.set_label("Fraction above 2 °C in 2100 (%)", labelpad=4)
+        bar.ax.tick_params(length=2.5, width=0.65, pad=2)
+        bar.outline.set_visible(False)
+        bar.solids.set_rasterized(False)
+        bar.solids.set_edgecolor("face")
+    return fig
+
