@@ -7072,7 +7072,7 @@ def save_moma_plotly_figure(fig, output_stem):
     fig.write_image(output_stem.with_suffix(".png"), scale=_MOMA_PREVIEW_DPI / 96)
 
 
-def plot_moma_same_warming(years, abatement, gross_output, regions, titles):
+def plot_moma_same_warming(years, abatement, gross_output, regions, titles, welfare=None):
     """Show who pays in two policies with the same warming, as variable-width bars.
 
     ``abatement`` and ``gross_output`` have shape (policy, region, year, member).
@@ -7080,6 +7080,10 @@ def plot_moma_same_warming(years, abatement, gross_output, regions, titles):
     their bar height in the first policy. Bar height is abatement spending as % of the
     region's own gross output, width is its share of world gross output and area is
     what it pays. The number on each bar is the share of the world's spending.
+
+    ``welfare`` has shape (policy, region) and gives each region's welfare under a
+    policy compared with the other, in %. It adds a lower panel under each policy with
+    the same region order and bar widths.
     """
     window = np.asarray(years) <= 2100
     spent = abatement[:, :, window].sum(axis=2)
@@ -7089,7 +7093,8 @@ def plot_moma_same_warming(years, abatement, gross_output, regions, titles):
     share = 100 * (spent / spent.sum(axis=1, keepdims=True)).mean(axis=-1)
     order = np.argsort(-height[0], kind="stable")
 
-    size = (7.2, 3.55)
+    size = (7.2, 3.55 if welfare is None else 6.15)
+    lift = size[1] - 3.55  # room for the welfare panels below
     top = max(6.4, height.max() + 0.7)
 
     with plt.rc_context(_MOMA_FIGURE_RC):
@@ -7099,8 +7104,8 @@ def plot_moma_same_warming(years, abatement, gross_output, regions, titles):
             fig.text(x / size[0], y / size[1], text, ha="left", va="center", **kwargs)
 
         for policy, (text_x, axes_x) in enumerate(((0.08, 0.5), (3.74, 4.04))):
-            place(text_x, 3.12, titles[policy], fontsize=9.5, fontweight="bold")
-            ax = fig.add_axes((axes_x / size[0], 0.48 / size[1], 3.02 / size[0], 2.3 / size[1]))
+            place(text_x, 3.12 + lift, titles[policy], fontsize=9.5, fontweight="bold")
+            ax = fig.add_axes((axes_x / size[0], (0.48 + lift) / size[1], 3.02 / size[0], 2.3 / size[1]))
             left = 0.0
             for position, i in enumerate(order):
                 h, w, color = height[policy, i], width[policy, i], _MOMA_REGION_COLORS[i]
@@ -7130,11 +7135,39 @@ def plot_moma_same_warming(years, abatement, gross_output, regions, titles):
             ax.tick_params(direction="out", length=2.5)
             if policy == 0:
                 ax.set_ylabel("Abatement spending (% of own gross output)", fontsize=8, labelpad=3)
+            if welfare is None:
+                continue
+            ax.set_xlabel("")
+            ax.tick_params(axis="x", labelbottom=False)
+            place(text_x, 2.60, "Regional welfare", fontsize=9.5, fontweight="bold")
+            ax = fig.add_axes((axes_x / size[0], 0.45 / size[1], 3.02 / size[0], 1.8 / size[1]))
+            left = 0.0
+            for i in order:
+                value, w = welfare[policy][i], width[policy, i]
+                ax.bar(left, value, w, align="edge", color=_MOMA_REGION_COLORS[i],
+                       edgecolor="white", linewidth=0.8)
+                x, ha = (left + 0.3, "left") if w < 6 else (left + w / 2, "center")
+                ax.text(x, value + (0.12 if value > 0 else -0.12),
+                        f"{value:+.1f}%".replace("-", "\u2212"), ha=ha,
+                        va="bottom" if value > 0 else "top", fontsize=8.5)
+                left += w
+            limit = np.ceil(np.abs(welfare).max()) + 0.7
+            ticks = np.arange(0, limit, 2)
+            ax.axhline(0, color="black", linewidth=0.8)
+            ax.set_xlim(0, 100)
+            ax.set_ylim(-limit, limit)
+            ax.set_yticks(np.concatenate([-ticks[:0:-1], ticks]))
+            ax.set_xlabel("Share of world gross output (%)", labelpad=2)
+            ax.spines[["top", "right"]].set_visible(False)
+            ax.tick_params(direction="out", length=2.5)
+            if policy == 0:
+                ax.set_ylabel("Welfare difference (%)", fontsize=8, labelpad=3)
         handles = [mpatches.Patch(color=color, label=name)
                    for color, name in zip(_MOMA_REGION_COLORS, regions)]
-        fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.08 / size[0], 3.47 / size[1]),
+        fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.08 / size[0], (3.47 + lift) / size[1]),
                    ncols=len(regions), frameon=False, fontsize=8, handlelength=1.0,
                    handletextpad=0.4, columnspacing=1.0, borderaxespad=0, borderpad=0)
+        fig.align_ylabels()
     return fig
 
 
@@ -7452,6 +7485,32 @@ def plot_moma_experiment_emissions(years, medians, no_mitigation, regions, exper
     return fig
 
 
+def _draw_who_pays_bars(ax, height, width, share, order):
+    """Draw the variable-width spending bars of one outcome, labelled with world spending shares."""
+    left = 0.0
+    for position, i in enumerate(order):
+        h, w, color = height[i], width[i], _MOMA_REGION_COLORS[i]
+        ax.bar(left, h, w, align="edge", color=color, edgecolor="white", linewidth=0.8)
+        text = f"{share[i]:.0f}%" if share[i] >= 1 else "<1%"
+        dark = tuple(0.6 * np.array(matplotlib.colors.to_rgb(color)))
+        if w > 12 and h > 0.75:
+            light = np.dot(matplotlib.colors.to_rgb(color), (0.299, 0.587, 0.114)) < 0.55
+            ax.text(left + w / 2, 0.1, text, ha="center", va="bottom", fontsize=8,
+                    color="white" if light else "black")
+        elif w > 12:
+            ax.text(left + w / 2, h + 0.08, text, ha="center", va="bottom", fontsize=8, color=dark)
+        else:
+            # A label over a narrow bar must clear a taller neighbour.
+            beside = [height[order[q]] for q in (position - 1, position + 1) if 0 <= q < len(order)]
+            y = max([h] + beside) + 0.1 if max(beside) > h else h + 0.08
+            if y > h + 0.3:
+                ax.plot([left + w / 2] * 2, [h + 0.04, y - 0.03], color=dark, lw=0.6)
+            last = position == len(order) - 1
+            ax.text(100 if last else left + w / 2, y, text, ha="right" if last else "center",
+                    va="bottom", fontsize=8, color=dark)
+        left += w
+
+
 def plot_moma_experiment_who_pays(abatement, gross_output, regions, experiment_labels, order=None,
                                   height_top=None):
     """Show who pays in one outcome per experiment, as variable-width bars.
@@ -7491,28 +7550,7 @@ def plot_moma_experiment_who_pays(abatement, gross_output, regions, experiment_l
             else:
                 place(x0 - 0.27, y0 + 1.69, label, fontsize=9, fontweight="bold")
                 place(x0 - 0.27, y0 + 1.48, spending, fontsize=8)
-            left = 0.0
-            for position, i in enumerate(order):
-                h, w, color = height[panel, i], width[panel, i], _MOMA_REGION_COLORS[i]
-                ax.bar(left, h, w, align="edge", color=color, edgecolor="white", linewidth=0.8)
-                text = f"{share[panel, i]:.0f}%" if share[panel, i] >= 1 else "<1%"
-                dark = tuple(0.6 * np.array(matplotlib.colors.to_rgb(color)))
-                if w > 12 and h > 0.75:
-                    light = np.dot(matplotlib.colors.to_rgb(color), (0.299, 0.587, 0.114)) < 0.55
-                    ax.text(left + w / 2, 0.1, text, ha="center", va="bottom", fontsize=8,
-                            color="white" if light else "black")
-                elif w > 12:
-                    ax.text(left + w / 2, h + 0.08, text, ha="center", va="bottom", fontsize=8, color=dark)
-                else:
-                    # A label over a narrow bar must clear a taller neighbour.
-                    beside = [height[panel, order[q]] for q in (position - 1, position + 1) if 0 <= q < len(order)]
-                    y = max([h] + beside) + 0.1 if max(beside) > h else h + 0.08
-                    if y > h + 0.3:
-                        ax.plot([left + w / 2] * 2, [h + 0.04, y - 0.03], color=dark, lw=0.6)
-                    last = position == len(order) - 1
-                    ax.text(100 if last else left + w / 2, y, text, ha="right" if last else "center",
-                            va="bottom", fontsize=8, color=dark)
-                left += w
+            _draw_who_pays_bars(ax, height[panel], width[panel], share[panel], order)
             ax.set_xlim(0, 100)
             ax.set_ylim(0, height_top)
             ax.set_yticks([0, 1, 2, 3] if height_top <= 4 else [0, 2, 4, 6])
@@ -7528,6 +7566,87 @@ def plot_moma_experiment_who_pays(abatement, gross_output, regions, experiment_l
                    borderaxespad=0)
         place(4.25, 0.7, "Height: spending, % of own gross output\nWidth: share of world gross output\n"
               "Area: amount spent\nNumber: share of world spending", fontsize=8, linespacing=1.5)
+    return fig
+
+
+def plot_moma_experiment_who_pays_welfare(abatement, gross_output, welfare, fraction, regions, experiment_labels,
+                                          panels, outcome_name, order, height_top):
+    """Who pays in one outcome per experiment, with each region's welfare below.
+
+    ``abatement`` and ``gross_output`` are as in ``plot_moma_experiment_who_pays``.
+    ``welfare`` has shape (experiment, region): the % difference between this outcome and
+    the welfare-focused outcome of the same experiment. ``fraction`` has shape
+    (experiment, 2): the fraction of ensemble members exceeding 2 °C in this outcome and
+    in the welfare-focused one. ``panels`` lists up to four experiments to draw, so that
+    seven experiments fill two figures. ``outcome_name`` names this outcome in the headers.
+    """
+    height = 100 * (abatement / gross_output).mean(axis=-1)
+    width = 100 * (gross_output / gross_output.sum(axis=1, keepdims=True)).mean(axis=-1)
+    share = 100 * (abatement / abatement.sum(axis=1, keepdims=True)).mean(axis=-1)
+    world = 100 * (abatement.sum(axis=1) / gross_output.sum(axis=1)).mean(axis=-1)
+    limit = np.ceil(np.abs(welfare).max()) + 0.7
+    size, row_height = (7.2, 8.55), 4.02
+
+    with plt.rc_context({**_MOMA_FIGURE_RC, **_MOMA_EXPERIMENT_RC}):
+        fig = plt.figure(figsize=size)
+
+        def place(x, y, text, **kwargs):
+            fig.text(x / size[0], y / size[1], text, va="center", **kwargs)
+
+        def add_axes(x, y, axes_height):
+            return fig.add_axes((x / size[0], y / size[1], 2.86 / size[0], axes_height / size[1]))
+
+        for slot, panel in enumerate(panels):
+            label = experiment_labels[panel]
+            column, row = slot % 2, slot // 2
+            x0, head = 0.72 + column * 3.5, size[1] - 0.35 - row * row_height
+            if label.startswith("Lower-income"):
+                place(x0 - 0.27, head - 0.07, "Lower-income priority and zero time", fontsize=9, fontweight="bold")
+                place(x0 - 0.27, head - 0.23, "preference in developing regions", fontsize=9, fontweight="bold")
+            else:
+                place(x0 - 0.27, head - 0.23, label, fontsize=9, fontweight="bold")
+            place(x0 - 0.27, head - 0.41, f"World spends {world[panel]:.1f}% of gross output", fontsize=8)
+            place(x0 - 0.27, head - 0.56, "Fraction of ensemble members exceeding 2 °C", fontsize=8)
+            place(x0 - 0.27, head - 0.71, f"{100 * fraction[panel, 0]:.0f}% {outcome_name}, "
+                  f"{100 * fraction[panel, 1]:.0f}% welfare-focused", fontsize=8)
+            spending, gain = add_axes(x0, head - 2.15, 1.3), add_axes(x0, head - 3.72, 1.1)
+            place(x0 - 0.27, head - 2.45, "Regional welfare", fontsize=8.5, fontweight="bold")
+
+            _draw_who_pays_bars(spending, height[panel], width[panel], share[panel], order)
+            left = 0.0
+            for position, i in enumerate(order):
+                value, w = welfare[panel, i], width[panel, i]
+                gain.bar(left, value, w, align="edge", color=_MOMA_REGION_COLORS[i], edgecolor="white",
+                         linewidth=0.8)
+                text = "0.0%" if abs(value) < 0.05 else f"{value:+.1f}%".replace("-", "−")
+                x, ha = left + w / 2, "center"
+                if w < 12 and position == 0:
+                    x, ha = left + 0.3, "left"
+                if w < 12 and position == len(order) - 1:
+                    x, ha = 100, "right"
+                gain.text(x, value + (0.12 if value >= 0 else -0.12), text, ha=ha,
+                          va="bottom" if value >= 0 else "top", fontsize=8)
+                left += w
+
+            spending.set_ylim(0, height_top)
+            spending.set_yticks([0, 2, 4, 6])
+            spending.tick_params(labelbottom=False)
+            gain.axhline(0, color="black", linewidth=0.8)
+            gain.set_ylim(-limit, limit)
+            gain.set_yticks([-4, -2, 0, 2, 4])
+            for ax in (spending, gain):
+                ax.set_xlim(0, 100)
+                ax.set_xticks([0, 25, 50, 75, 100])
+            if column == 0:
+                spending.set_ylabel("Abatement spending\n(% of own gross output)", fontsize=7.5, labelpad=2)
+                gain.set_ylabel("Welfare difference (%)", fontsize=7.5, labelpad=2)
+            # Label the lowest panel of each column.
+            if slot >= len(panels) - 2:
+                gain.set_xlabel("Share of world gross output (%)", labelpad=2)
+        handles = [mpatches.Patch(color=_MOMA_REGION_COLORS[i], label=regions[i]) for i in order]
+        fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.08 / size[0], (size[1] - 0.03) / size[1]),
+                   ncols=len(order), frameon=False, fontsize=8, handlelength=1.0, handletextpad=0.4,
+                   columnspacing=1.0, borderaxespad=0, borderpad=0)
     return fig
 
 
