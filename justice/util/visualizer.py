@@ -7178,13 +7178,13 @@ def plot_moma_switch_test(table, regions, definition_titles):
             ax.set_title(textwrap.fill(region, 14), fontsize=8.5, loc="left")
         fig.text(0.025, 0.55, "Welfare change of the switching region (% of yearly consumption)",
                  rotation=90, ha="center", va="center", fontsize=8.5)
-        fig.text(0.565, 0.095, "Change in share of ensemble members above 2 °C in 2100 (percentage points)",
+        fig.text(0.565, 0.095, "Change in fraction of ensemble members exceeding 2 °C in 2100 (percentage points)",
                  ha="center", va="center", fontsize=8.5)
         handles = [plt.matplotlib.lines.Line2D([], [], ls="none", marker=marker, color="#555555",
                                                ms=5, label=policy)
                    for policy, marker in markers.items()]
         handles.append(plt.matplotlib.patches.Patch(color="#8c8c8c", alpha=0.3, label="Region would switch"))
-        fig.legend(handles=handles, title="Archetype the region starts from", loc="lower center",
+        fig.legend(handles=handles, title="Outcome the region starts from", loc="lower center",
                    bbox_to_anchor=(0.565, 0.0), ncols=len(handles), frameon=False, fontsize=7.5,
                    title_fontsize=7.5)
     return fig
