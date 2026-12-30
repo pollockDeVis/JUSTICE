@@ -6499,7 +6499,7 @@ def _moma_line_edge():
 
 
 def _draw_moma_tradeoffs(ax, tradeoffs, highlight_styles, welfare_columns, regions, colors,
-                         *, background_alpha=None):
+                         *, background_alpha=None, top_profile=None):
     """Draw one curve per profile and mark the selected outcomes."""
     style = _MOMA_TRADEOFF_STYLE
     if background_alpha is None:
@@ -6523,7 +6523,7 @@ def _draw_moma_tradeoffs(ax, tradeoffs, highlight_styles, welfare_columns, regio
             curve, facecolor="none", edgecolor=color, linewidth=width, capstyle="round",
             linestyle=highlight_styles.get(profile, "-"),
             alpha=1 if highlighted else alpha,
-            zorder=4 if highlighted else 1,
+            zorder=(5 if profile == top_profile else 4) if highlighted else 1,
         )
         if highlighted:
             patch.set_path_effects(_moma_line_edge())
@@ -6593,7 +6593,7 @@ def plot_moma_regional_tradeoffs(
 
 
 def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_labels, welfare_columns, regions,
-                             *, dashed_profile=None):
+                             *, dashed_profile=None, dotted_profile=None):
     """Combine the three main experiments with one shared exceedance scale."""
     positions = (
         (0.127, 0.565, 0.837, 0.305),
@@ -6617,8 +6617,11 @@ def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_lab
                 for profile in highlights:
                     if profile == dashed_profile:
                         line_styles[profile] = (0, (7, 2.5))
+                    if profile == dotted_profile:
+                        line_styles[profile] = (0, (1.2, 1.4))
             _draw_moma_tradeoffs(
                 ax, tradeoffs, line_styles, welfare_columns, regions, colors,
+                top_profile=dotted_profile,
             )
             box = ax.get_position()
             heading_y = 0.958 if index == 0 else 0.473
@@ -6629,15 +6632,17 @@ def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_lab
             if index == 0:
                 handles = [
                     Line2D(
-                        [], [], label=label, linestyle="-" if line_styles[profile] == "-" else (0, (2.4, 1.2)),
+                        [], [], label=label,
+                        linestyle="-" if line_styles[profile] == "-" else
+                        (0, (1.2, 1.4)) if profile == dotted_profile else (0, (2.4, 1.2)),
                         color=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
                         linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
                     )
                     for profile, label in baseline_labels.items()
                 ]
-                fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.538, 0.932),
-                           ncol=3, frameon=False, handlelength=2.4, handletextpad=0.5,
-                           columnspacing=1.0, borderaxespad=0, fontsize=7.1)
+                fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.538, 0.940 if len(handles) > 3 else 0.932),
+                           ncol=2 if len(handles) > 3 else 3, frameon=False, handlelength=2.4, handletextpad=0.5,
+                           columnspacing=1.6 if len(handles) > 3 else 1.0, labelspacing=0.3, borderaxespad=0, fontsize=7.1)
             else:
                 labels = [fill(region, width=12) for region in regions]
                 labels[3] = "OECD\n& EU"
