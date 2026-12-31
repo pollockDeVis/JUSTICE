@@ -6541,120 +6541,49 @@ def _draw_moma_tradeoffs(ax, tradeoffs, highlight_styles, welfare_columns, regio
     ax.spines["left"].set_color(style["guide"])
 
 
-def plot_moma_regional_tradeoffs(
-    tradeoffs, highlighted_profiles, welfare_columns, regions, *, dashed_profile=None, risk_limits=None,
-):
-    """Plot normalized regional welfare and warming risk for the MOMA baseline.
+def plot_moma_regional_tradeoffs(tradeoffs, highlighted_profiles, welfare_columns, regions, *,
+                                 dashed_profile=None, dotted_profile=None):
+    """Normalized regional welfare of the baseline equilibria, colored by warming risk.
 
     Tradeoffs is indexed by policy profile and has an exceedance column in percent.
     Highlighted profiles map policy codes to legend labels.
     """
-    highlight_styles = {
-        profile: (0, (7, 2.5)) if profile == dashed_profile else "-"
+    style = _MOMA_TRADEOFF_STYLE
+    line_styles = {
+        profile: (0, (7, 2.5)) if profile == dashed_profile else
+        (0, (1.2, 1.4)) if profile == dotted_profile else "-"
         for profile in highlighted_profiles
     }
-    style = _MOMA_TRADEOFF_STYLE
-    with plt.rc_context(_MOMA_FIGURE_RC):
-        fig = plt.figure(figsize=style["size"])
-        left, bottom, width, height = style["tradeoff_axes"]
-        if highlighted_profiles:
-            height -= 0.075
-        upper = fig.add_axes((left, bottom, width, height))
-        color_ax = fig.add_axes(style["colorbar_axes"])
+    height = 3.65
 
+    def y(inches):  # from the bottom
+        return inches / height
+
+    with plt.rc_context(_MOMA_FIGURE_RC):
+        fig = plt.figure(figsize=(style["size"][0], height))
+        ax = fig.add_axes((0.127, y(1.08), 0.837, y(1.75)))
+        colorbar_axis = fig.add_axes((0.245, y(0.27), 0.51, y(0.094)))
         cmap = LinearSegmentedColormap.from_list("exceedance", style["risk_colors"])
         risk = tradeoffs["exceedance"]
-        lower_risk, upper_risk = risk_limits if risk_limits is not None else (risk.min(), risk.max())
-        colors = cm.ScalarMappable(norm=mcolors.Normalize(lower_risk, upper_risk), cmap=cmap)
-        _draw_moma_tradeoffs(upper, tradeoffs, highlight_styles, welfare_columns, regions, colors)
-        colorbar = fig.colorbar(
-            colors, cax=color_ax, orientation="horizontal", ticks=style["colorbar_ticks"],
-        )
-        colorbar.ax.xaxis.set_label_position("top")
-        colorbar.set_label(_MOMA_RISK_LABEL, labelpad=4)
-        colorbar.ax.tick_params(length=2.5, width=0.65, pad=2)
-        colorbar.outline.set_visible(False)
-        colorbar.solids.set_rasterized(False)
-        colorbar.solids.set_edgecolor("face")
+        colors = cm.ScalarMappable(norm=mcolors.Normalize(risk.min(), risk.max()), cmap=cmap)
+        _draw_moma_tradeoffs(ax, tradeoffs, line_styles, welfare_columns, regions, colors,
+                             top_profile=dotted_profile)
 
-        if highlighted_profiles:
-            handles = [
-                Line2D(
-                    [], [], label=label, linestyle="-" if highlight_styles[profile] == "-" else (0, (2.4, 1.2)),
-                    color=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
-                    linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
-                )
-                for profile, label in highlighted_profiles.items()
-            ]
-            fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.56, 0.975),
-                       ncol=len(handles), frameon=False, handlelength=2.8,
-                       handletextpad=0.55, columnspacing=1.3, borderaxespad=0)
-    return fig
-
-
-def plot_moma_regional_tradeoff_panels(prepared, experiment_labels, baseline_labels, welfare_columns, regions,
-                             *, dashed_profile=None, dotted_profile=None):
-    """Combine the three main experiments with one shared exceedance scale."""
-    positions = (
-        (0.127, 0.565, 0.837, 0.305),
-        (0.127, 0.212, 0.375, 0.205),
-        (0.575, 0.212, 0.375, 0.205),
-    )
-    style = _MOMA_TRADEOFF_STYLE
-    with plt.rc_context(_MOMA_FIGURE_RC):
-        fig = plt.figure(figsize=(style["size"][0], 5.2))
-        colorbar_axis = fig.add_axes((0.245, 0.064, 0.51, 0.018))
-        cmap = LinearSegmentedColormap.from_list("exceedance", style["risk_colors"])
-        risk_values = pd.concat([tradeoffs["exceedance"] for tradeoffs, _ in prepared.values()])
-        colors = cm.ScalarMappable(norm=mcolors.Normalize(risk_values.min(), risk_values.max()), cmap=cmap)
-
-        for index, (key, heading) in enumerate(experiment_labels.items()):
-            tradeoffs, benchmark = prepared[key]
-            ax = fig.add_axes(positions[index])
-            highlights = baseline_labels if index == 0 else (benchmark,)
-            line_styles = {profile: "-" for profile in highlights}
-            if index == 0:
-                for profile in highlights:
-                    if profile == dashed_profile:
-                        line_styles[profile] = (0, (7, 2.5))
-                    if profile == dotted_profile:
-                        line_styles[profile] = (0, (1.2, 1.4))
-            _draw_moma_tradeoffs(
-                ax, tradeoffs, line_styles, welfare_columns, regions, colors,
-                top_profile=dotted_profile,
+        fig.text(0.538, 1 - y(0.14), f"Baseline ({len(tradeoffs)} equilibria)",
+                 ha="center", va="center", fontweight="bold", fontsize=8)
+        handles = [
+            Line2D(
+                [], [], label=label,
+                linestyle="-" if line_styles[profile] == "-" else
+                (0, (1.2, 1.4)) if profile == dotted_profile else (0, (2.4, 1.2)),
+                color=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
+                linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
             )
-            box = ax.get_position()
-            heading_y = 0.958 if index == 0 else 0.473
-            letter_x = box.x0 - (0.061 if index == 2 else 0.076)
-            fig.text(letter_x, heading_y, "abc"[index], fontweight="bold", va="center")
-            fig.text((box.x0 + box.x1) / 2, heading_y, f"{heading}{' ' if index == 0 else chr(10)}({len(tradeoffs)} equilibria)",
-                     ha="center", va="center", fontweight="bold", fontsize=8.0 if index == 0 else 7.4)
-            if index == 0:
-                handles = [
-                    Line2D(
-                        [], [], label=label,
-                        linestyle="-" if line_styles[profile] == "-" else
-                        (0, (1.2, 1.4)) if profile == dotted_profile else (0, (2.4, 1.2)),
-                        color=colors.to_rgba(tradeoffs.loc[profile, "exceedance"]),
-                        linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
-                    )
-                    for profile, label in baseline_labels.items()
-                ]
-                fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.538, 0.940 if len(handles) > 3 else 0.932),
-                           ncol=2 if len(handles) > 3 else 3, frameon=False, handlelength=2.4, handletextpad=0.5,
-                           columnspacing=1.6 if len(handles) > 3 else 1.0, labelspacing=0.3, borderaxespad=0, fontsize=7.1)
-            else:
-                labels = [fill(region, width=12) for region in regions]
-                labels[3] = "OECD\n& EU"
-                ax.set_xlim(-0.10, len(regions) - 0.88)
-                ax.set_xticks(np.arange(len(regions)), labels, fontsize=6.25)
-                ax.set_ylabel("")
-                ax.tick_params(axis="x", pad=3)
-                ax.tick_params(axis="y", labelsize=7)
-                handle = Line2D([], [], label="Welfare-focused", linewidth=style["highlight_width"], path_effects=_moma_line_edge(),
-                                color=colors.to_rgba(tradeoffs.loc[benchmark, "exceedance"]))
-                fig.legend(handles=[handle], loc="center", bbox_to_anchor=((box.x0 + box.x1) / 2, 0.435),
-                           frameon=False, handlelength=2.4, handletextpad=0.5, borderaxespad=0, fontsize=7.1)
+            for profile, label in highlighted_profiles.items()
+        ]
+        fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.538, 1 - y(0.27)), ncol=2,
+                   frameon=False, handlelength=2.4, handletextpad=0.5, columnspacing=1.6,
+                   labelspacing=0.3, borderaxespad=0, fontsize=7.1)
 
         colorbar = fig.colorbar(
             colors, cax=colorbar_axis, orientation="horizontal", ticks=style["colorbar_ticks"],
@@ -7178,7 +7107,7 @@ def plot_moma_equity_experiments(prepared, experiment_labels, median_warming, we
     The top row holds the retained equilibria of each experiment, the middle row the median
     emissions of its welfare-focused policy and the bottom row that policy's abatement
     spending and damages. Colors of the equilibria use one scale over all experiments in
-    prepared, as in plot_moma_regional_tradeoff_panels.
+    prepared, so they match plot_moma_regional_tradeoffs.
     experiment_labels: dict from experiment key to panel heading, the two equity experiments.
     median_warming: median 2100 warming of each welfare-focused policy, in the same order.
     emissions is (experiment, region, year) and no_mitigation (region, year). abatement,
